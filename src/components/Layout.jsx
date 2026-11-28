@@ -10,6 +10,7 @@ import { useReveal } from "../lib/useReveal";
 import { useAccount } from "../lib/account";
 import { PasswordGate } from "./AuthForms";
 import ErrorBoundary from "./ErrorBoundary";
+import { isGovHost } from "../lib/govExams";
 
 // Tool pages where the floating promo/chat buttons would sit on top of the
 // editor and its output.
@@ -22,7 +23,7 @@ export default function Layout() {
     !NO_FLOATERS.some((p) => pathname === p || pathname.startsWith(p + "/")) && !/^\/(courses|talks)\/./.test(pathname);
   // Anobyt Junior (schools) and the government exam page (colleges) are not for
   // placement-seeking students, so the placement promos stay off them.
-  const forSchools = pathname === "/junior" || pathname === "/government-exams";
+  const forSchools = pathname === "/junior" || pathname === "/government-exams" || (isGovHost() && pathname === "/");
   useReveal(pathname);
   const { user } = useAccount();
   // Accounts created with a temporary password must choose their own before anything else.

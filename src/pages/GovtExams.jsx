@@ -24,20 +24,8 @@ import WhatsAppIcon from "../components/WhatsAppIcon";
 import { call } from "../lib/testsApi";
 import { buildAdminWaLink } from "../lib/whatsapp";
 import { usePageSEO } from "../lib/seo";
+import { GOVT_EXAMS, GOVT_FAQ, GOV_URL } from "../lib/govExams";
 import "./govt-exams.css";
-
-// Exam catalogue: category, title, who it is for, exams covered.
-const GOVT_EXAMS = [
-  ["SSC", "SSC CGL, CHSL, MTS and GD", "Central government posts through the Staff Selection Commission.", ["CGL", "CHSL", "MTS", "GD Constable", "CPO", "Stenographer"]],
-  ["Banking", "Bank and insurance exams", "Clerk, PO and specialist officer roles in public sector banks.", ["IBPS PO", "IBPS Clerk", "SBI PO", "SBI Clerk", "RBI Grade B", "RRB Officer"]],
-  ["Railways", "Railway recruitment", "Technical and non-technical posts across Indian Railways.", ["RRB NTPC", "Group D", "ALP", "JE", "Section Controller"]],
-  ["UPSC", "UPSC Civil Services and more", "Prelims, Mains and interview preparation for national services.", ["IAS / CSE", "CDS", "CAPF", "EPFO", "ESE"]],
-  ["Defence", "Defence entrance exams", "Written exam and physical preparation for the armed forces.", ["NDA", "Agniveer", "AFCAT", "Territorial Army"]],
-  ["Police", "Police and security forces", "State police and paramilitary constable and SI exams.", ["State Police", "SI", "Constable", "Fireman", "Jail Warder"]],
-  ["Teaching", "Teacher eligibility and recruitment", "Eligibility tests and recruitment exams for school teachers.", ["CTET", "State TET", "TGT", "PGT", "KVS", "NVS"]],
-  ["State", "State PSC and subordinate services", "State commission exams such as PPSC, HPSC, UPPSC and their subordinate boards.", ["State PCS", "PSSSB", "UPSSSC PET", "Patwari", "Clerk"]],
-  ["Other", "Other central and state exams", "Food, postal, judicial and other department exams.", ["FCI", "Post Office GDS", "NABARD", "Judiciary", "Court Clerk"]],
-];
 
 const MODELS = [
   [Settings2, "Set up the cell", "We design it, your team runs it.", ["Interest survey and exam mapping", "Batch plan and timetable", "Syllabus, study plan and test calendar", "Training for your faculty coordinators"]],
@@ -75,15 +63,6 @@ const WEEK = [
   ["Thu", "General awareness and current affairs"],
   ["Fri", "Exam-specific subject"],
   ["Sat", "Full mock test and review"],
-];
-
-const FAQ = [
-  ["How many students can the cell handle?", "Any size. A cell can start with one batch of 40 to 60 students and grow to several hundred across exams. For large groups we run parallel batches by exam and level."],
-  ["Which exams should we start with?", "We run a short interest survey first. Most colleges start with SSC, Banking and Railways because their syllabus overlaps, then add UPSC, Defence, Police, Teaching or State exams based on demand."],
-  ["Do you teach on campus or online?", "Both. Trainers can come to your campus, teach live online, or a mix of the two. Tests run online so results are tracked in one place."],
-  ["Can classes run alongside regular college classes?", "Yes. The timetable is planned around your academic calendar, using free periods, evenings or weekends."],
-  ["How is it priced?", "It depends on the model, the number of students, the exams and the mode. Send an enquiry and we share a clear proposal, usually within two working days."],
-  ["Can individual students join?", "This programme is set up through colleges and groups. If you are a student, ask your college's career services team to contact us, or send us a message and we will guide you."],
 ];
 
 const ROLES = ["Director or principal", "Career services or placement cell", "Group or trust management", "Faculty member", "Student", "Other"];
@@ -307,7 +286,7 @@ export default function GovtExams() {
     title: "Government Exam Preparation Cell for Colleges | Anobyt",
     description:
       "Set up a Government Exam Preparation Cell at your college. Anobyt plans, runs or delivers coaching for SSC, Banking, Railways, UPSC, Defence, Police, Teaching and State exams.",
-    path: "/government-exams",
+    path: GOV_URL,
   });
   // This page loads on demand, so a link like /government-exams#enquire arrives
   // before the section exists. Jump to it once the page has rendered.
@@ -513,7 +492,7 @@ export default function GovtExams() {
       <section className="sec alt">
         <div className="wrap" style={{ maxWidth: 860 }}>
           <Head eyebrow="FAQ" title="Questions colleges ask us" />
-          {FAQ.map(([q, a]) => (
+          {GOVT_FAQ.map(([q, a]) => (
             <details className="faq-item" key={q}>
               <summary>
                 <h3>{q}</h3>

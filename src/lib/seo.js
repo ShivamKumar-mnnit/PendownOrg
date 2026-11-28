@@ -30,7 +30,7 @@ function setLink(rel, href) {
  * crawlers that execute JS (Google does) and gives each route a distinct,
  * correct browser tab title — it does not fix the "empty HTML until JS
  * runs" limitation for crawlers/link-preview bots that don't run JS.
- * @param {{ title: string, description: string, path?: string, noindex?: boolean }} opts
+ * @param {{ title: string, description: string, path?: string, noindex?: boolean }} opts  path is "/x" or a full URL
  */
 export function usePageSEO({ title, description: rawDescription, path = "/", noindex = false }) {
   useEffect(() => {
@@ -38,7 +38,8 @@ export function usePageSEO({ title, description: rawDescription, path = "/", noi
     const withName = title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`;
     const fullTitle = withName.length <= 60 ? withName : title.length <= 60 ? title : clip(title, 60);
     const description = clip(rawDescription || "", 155);
-    const url = `${SITE_URL}${path}`;
+    // A full URL is used as is (the government exam page lives on its own subdomain).
+    const url = /^https?:\/\//.test(path) ? path : `${SITE_URL}${path}`;
 
     document.title = fullTitle;
     setMeta("name", "description", description);

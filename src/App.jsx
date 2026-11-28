@@ -6,6 +6,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { Head, Page } from "./components/ui";
 import { usePageSEO } from "./lib/seo";
 import Home from "./pages/Home";
+import { isGovHost } from "./lib/govExams";
 
 // Every page except the home page loads on demand, so the first visit downloads only what the
 // home page needs (mobile PageSpeed). Public pages also have pre-built HTML (scripts/prerender.mjs).
@@ -74,7 +75,8 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
+          {/* gov.anobyt.in opens straight on the government exam page. */}
+          <Route path="/" element={isGovHost() ? lazyPage(<GovtExams />) : <Home />} />
           <Route path="/book" element={lazyPage(<Book />)} />
           <Route path="/colleges" element={lazyPage(<Colleges />)} />
           <Route path="/compiler" element={lazyPage(<Compiler />)} />

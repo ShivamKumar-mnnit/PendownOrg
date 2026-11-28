@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { COMPANIES, COMPANY_DISCLAIMER } from "../src/lib/companyPrep.js";
 import { DEFAULT_COURSES, DEFAULT_FAQS } from "../src/lib/content/defaults.js";
+import { GOVT_EXAMS, GOVT_FAQ, GOV_URL } from "../src/lib/govExams.js";
 
 const SITE = "https://anobyt.in";
 const NAME = "Anobyt";
@@ -29,6 +30,8 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const p = (t) => `<p>${esc(t)}</p>`;
 const ul = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
 const a = (href, text) => `<a href="${esc(href)}">${esc(text)}</a>`;
+/** The page's address: anobyt.in + path, or its own `url` (the government exam page is on gov.anobyt.in). */
+const pageUrl = (pg) => pg.url || `${SITE}${pg.path}`;
 const clip = (s, n = 158) => {
   const t = String(s || "").replace(/\s+/g, " ").trim();
   return t.length <= n ? t : `${t.slice(0, n - 1).replace(/\s+\S*$/, "")}…`;
@@ -95,6 +98,7 @@ const NAV = [
   ["/talks", "Tech talks"],
   ["/premium", "Plans"],
   ["/junior", "Anobyt Junior (schools)"],
+  [GOV_URL, "Government exam preparation"],
   ["/about", "About and contact"],
   ["/faq", "FAQ"],
 ];
@@ -329,6 +333,25 @@ function pages({ faqs, courses, events }) {
     ],
   });
 
+  // Built as /government-exams.html; functions/_middleware.js serves it at https://gov.anobyt.in/.
+  add({
+    path: "/government-exams",
+    url: GOV_URL,
+    title: "Government Exam Preparation Cell for Colleges | Anobyt",
+    description:
+      "Set up a Government Exam Preparation Cell at your college. Anobyt plans, runs or delivers coaching for SSC, Banking, Railways, UPSC, Defence, Police, Teaching and State exams.",
+    h1: "A government exam preparation cell for your campus",
+    priority: "0.8",
+    body: [
+      p("Anobyt sets up and runs structured coaching for SSC, Banking, Railways, UPSC, Defence, Police, Teaching and State exams. Experienced trainers, a fixed timetable and weekly mock tests, on your campus or online, in Hindi and English."),
+      `<h2>Exams covered</h2>${GOVT_EXAMS.map(([, title, desc, list]) => `<h3>${esc(title)}</h3>${p(`${desc} ${list.join(", ")}.`)}`).join("")}`,
+      `<h2>Ways to partner</h2>${ul(["Set up the cell: we design it, your team runs it.", "Set up and run the cell: our trainers teach every batch, with weekly mocks and monthly reports.", "Outsourced delivery: a fixed programme online, on campus or hybrid."].map(esc))}`,
+      `<h2>Questions colleges ask us</h2>${GOVT_FAQ.map(([q, ans]) => `<h3>${esc(q)}</h3>${p(ans)}`).join("")}`,
+      p(`To set up a cell, send an enquiry from this page or email ${EMAILS.join(" or ")}.`),
+    ],
+    ld: [faqLd(GOVT_FAQ.map(([q, ans]) => ({ q, a: ans })))],
+  });
+
   add({
     path: "/premium",
     title: "Free and Premium Plans",
@@ -356,7 +379,7 @@ export function fitTitle(t) {
 }
 
 function render(template, pg) {
-  const url = `${SITE}${pg.path}`;
+  const url = pageUrl(pg);
   const title = fitTitle(pg.title);
   // Search results show about 155 characters of the description.
   pg = { ...pg, description: clip(pg.description, 155) };
@@ -389,7 +412,7 @@ function shell(template) {
 
 function sitemap(list) {
   const urls = list
-    .map((pg) => `  <url>\n    <loc>${SITE}${pg.path}</loc>\n    <lastmod>${TODAY}</lastmod>\n    <changefreq>${pg.changefreq || "weekly"}</changefreq>\n    <priority>${pg.priority || "0.8"}</priority>\n  </url>`)
+    .map((pg) => `  <url>\n    <loc>${pageUrl(pg)}</loc>\n    <lastmod>${TODAY}</lastmod>\n    <changefreq>${pg.changefreq || "weekly"}</changefreq>\n    <priority>${pg.priority || "0.8"}</priority>\n  </url>`)
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
@@ -417,7 +440,7 @@ function llms(list, faqs, full) {
     "",
     "## Pages",
     "",
-    ...main.map((pg) => `- [${pg.title}](${SITE}${pg.path}): ${pg.description}`),
+    ...main.map((pg) => `- [${pg.title}](${pageUrl(pg)}): ${pg.description}`),
     "",
     "## Company hiring guides",
     "",
