@@ -1,5 +1,5 @@
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowRight, BookOpenCheck, CheckCircle2, Crown, GraduationCap, Lock, Unlock } from "lucide-react";
+import { BookOpenCheck, CheckCircle2, Crown, GraduationCap, Unlock } from "lucide-react";
 import { Head, Page } from "../components/ui";
 import Upgrade from "../components/Upgrade";
 import { usePractice, useSolved } from "../lib/problemBank";
@@ -23,7 +23,7 @@ const JOURNEY = [
 
 export default function Problems() {
   const { bookId } = useParams();
-  const { data, error } = usePractice();
+  const { data } = usePractice();
   const solved = useSolved();
 
   usePageSEO({
@@ -57,38 +57,6 @@ export default function Problems() {
           </li>
         ))}
       </ol>
-
-      {error && <p className="note bad">{error}</p>}
-      <div className="year-cards">
-        {(data?.years || [1, 2, 3, 4].map((y) => ({ year: y, title: `Year ${y}`, loading: true }))).map((y) => {
-          if (y.loading) return <div key={y.year} className="year-card skeleton" />;
-          const premium = y.total - y.free;
-          return (
-            <Link key={y.year} to={`/problems/year/${y.year}`} className="year-card">
-              <div className="yc-top">
-                <span className="yc-num">{y.year}</span>
-                <h2>{y.title}</h2>
-              </div>
-              <p>{y.blurb}</p>
-              <div className="yc-stats">
-                <span>
-                  <b>{y.total}</b> problems
-                </span>
-                <span className="badge free">{y.free} FREE</span>
-                {premium > 0 && (
-                  <span className="badge prem">
-                    <Lock className="h-3 w-3" /> {premium} PREMIUM
-                  </span>
-                )}
-              </div>
-              <small className="yc-rule">{y.solutions}</small>
-              <span className="yc-go">
-                Open {y.title} <ArrowRight className="h-4 w-4" />
-              </span>
-            </Link>
-          );
-        })}
-      </div>
 
       {data &&
         (data.unlocked && data.plan.practice.paid ? (
