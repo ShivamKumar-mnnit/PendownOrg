@@ -12,12 +12,20 @@
  * reached, JavaScript still runs right here in the browser.
  * @returns {Promise<{status: "SUCCESS"|"ERROR", stdout: string, stderr: string, exitCode: number, executionTimeMs?: number, runner?: string}>}
  */
+// Production (anobyt.in) is a static-assets Worker, so /api/compile doesn't run there.
+// The runner allows CORS from these origins, so the browser calls it directly. The token is
+// the same one interactiveCompiler.js already ships in the bundle.
+const DIRECT_HOSTS = ["anobyt.in", "www.anobyt.in"];
+const RUNNER_URL = "https://api.anobyt.in/api/v1/compile";
+const RUNNER_TOKEN = "anVzdGZrb2Zm";
+
 export async function runCode({ language, code, stdin }) {
+  const direct = typeof location !== "undefined" && DIRECT_HOSTS.includes(location.hostname);
   let res;
   try {
-    res = await fetch("/api/compile", {
+    res = await fetch(direct ? RUNNER_URL : "/api/compile", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: direct ? { Authorization: RUNNER_TOKEN, "Content-Type": "application/json" } : { "Content-Type": "application/json" },
       body: JSON.stringify({ language, code, stdin: stdin || "" }),
     });
   } catch {
