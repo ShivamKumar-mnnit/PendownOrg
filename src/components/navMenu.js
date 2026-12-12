@@ -129,8 +129,8 @@ export const MENUS = [
   },
 ];
 
-// Plain links in the bar, around the menus.
-export const BEFORE = [{ to: "/", title: "Home", icon: Home }];
+// Plain links in the bar, around the menus. No "Home": the logo goes home.
+export const BEFORE = [];
 export const AFTER = [
   { to: "/premium", title: "Premium", icon: Crown },
 ];
@@ -138,7 +138,7 @@ export const AFTER = [
 // Everything the search box can find: every menu card plus a few pages that
 // only live in the bar.
 export const SEARCH_INDEX = [
-  ...BEFORE.map((l) => ({ ...l, desc: "Start page", section: "Pages" })),
+  { to: "/", title: "Home", icon: Home, desc: "Start page", section: "Pages" },
   ...MENUS.flatMap((m) =>
     m.columns.flat().flatMap((s) => (s.items || []).map((it) => ({ ...it, section: `${m.label} · ${s.title}` }))),
   ),
