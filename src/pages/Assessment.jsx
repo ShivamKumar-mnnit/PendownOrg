@@ -523,10 +523,10 @@ function ResultView({ test, attempt, result, added }) {
           </p>
           {added === null ? (
             <p className="note">
-              <Link to="/dashboard" style={{ color: "var(--color-accent)" }}>Log in on the Dashboard</Link> to track solved questions.
+              <Link to="/account" style={{ color: "var(--color-accent)" }}>Sign in to your account</Link> to track solved questions.
             </p>
           ) : (
-            <p className="note ok">{added} added to your dashboard.</p>
+            <p className="note ok">{added} added to your account.</p>
           )}
         </div>
       </div>

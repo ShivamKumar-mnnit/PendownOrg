@@ -56,8 +56,8 @@ export default function Exam() {
     return (
       <Page narrow={620}>
         <Head title="Test unavailable">{error}</Head>
-        <Link className="btn" to="/dashboard">
-          Back to dashboard
+        <Link className="btn" to="/account">
+          Back to your account
         </Link>
       </Page>
     );
@@ -489,7 +489,7 @@ export function Result() {
     return (
       <Page narrow={620}>
         <Head title="Result unavailable">{err}</Head>
-        <Link className="btn" to="/dashboard">Back to dashboard</Link>
+        <Link className="btn" to="/account">Back to your account</Link>
       </Page>
     );
   if (!r) return <Page narrow={620}><p className="note">Loading your result…</p></Page>;
@@ -556,7 +556,7 @@ export function Result() {
         <p className="note" style={{ marginTop: 24 }}>Answers for this test aren't shown to students.</p>
       )}
       <div className="row" style={{ marginTop: 24 }}>
-        <Link className="btn" to="/dashboard">Back to dashboard</Link>
+        <Link className="btn" to="/account">Back to your account</Link>
         <Link className="btn ghost" to="/book">Book a mentor session</Link>
       </div>
     </Page>

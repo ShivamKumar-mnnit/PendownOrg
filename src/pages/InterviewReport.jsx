@@ -34,7 +34,7 @@ export default function InterviewReport() {
   return (
     <Page narrow={860}>
       <div className="row no-print" style={{ justifyContent: "space-between", marginBottom: 16 }}>
-        <Link className="linkish" to={admin ? "/admin" : "/dashboard"}>
+        <Link className="linkish" to={admin ? "/admin" : "/account"}>
           <ArrowLeft className="h-4 w-4" style={{ display: "inline", verticalAlign: -3 }} /> Back
         </Link>
         {card && (

@@ -131,7 +131,7 @@ function RequestAccess({ user }) {
             )}
           </div>
           <p className="note" style={{ marginTop: 16 }}>
-            Students: your tests, interviews and scores are on your <Link to="/dashboard" className="linkish">dashboard</Link>.
+            Students: your tests, interviews and scores are on your <Link to="/account" className="linkish">account</Link>.
           </p>
         </div>
       </div>

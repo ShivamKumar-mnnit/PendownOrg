@@ -11,7 +11,6 @@ import {
   Home,
   Landmark,
   Info,
-  LayoutDashboard,
   LayoutGrid,
   Mic,
   School,
@@ -134,7 +133,6 @@ export const MENUS = [
 export const BEFORE = [{ to: "/", title: "Home", icon: Home }];
 export const AFTER = [
   { to: "/premium", title: "Premium", icon: Crown },
-  { to: "/dashboard", title: "Dashboard", icon: LayoutDashboard },
 ];
 
 // Everything the search box can find: every menu card plus a few pages that

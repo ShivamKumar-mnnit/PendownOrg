@@ -117,13 +117,13 @@ function Runner({ test }) {
           ))}
           {result.added === null ? (
             <div className="note">
-              <Link to="/dashboard" style={{ color: "var(--color-accent)" }}>
-                Log in on the Dashboard page
+              <Link to="/account" style={{ color: "var(--color-accent)" }}>
+                Sign in to your account page
               </Link>{" "}
               to count your solved questions.
             </div>
           ) : (
-            <div className="note ok">{result.added} added to your dashboard.</div>
+            <div className="note ok">{result.added} added to your account.</div>
           )}
         </div>
       )}

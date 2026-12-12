@@ -10,7 +10,7 @@ const DETAIL_FIELDS = [
 ];
 
 /** Account details: name + email from sign-in, the rest editable (also pre-fills request forms). */
-export default function MyDetails({ user, profile }) {
+export default function MyDetails({ user, profile, children }) {
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState(profile);
   const [saved, setSaved] = useState(false);
@@ -75,6 +75,7 @@ export default function MyDetails({ user, profile }) {
           )}
         </>
       )}
+      {!edit && children}
     </div>
   );
 }

@@ -81,7 +81,7 @@ export default function CreateTest() {
           </div>
           {user && (
             <p className="note" style={{ marginTop: 14 }}>
-              You're signed in as a student. Tests shared with your batch are on your <Link to="/dashboard" className="linkish">dashboard</Link>.
+              You're signed in as a student. Tests shared with your batch are on your <Link to="/account" className="linkish">account</Link>.
             </p>
           )}
         </div>

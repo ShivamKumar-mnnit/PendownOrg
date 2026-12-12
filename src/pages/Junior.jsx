@@ -266,7 +266,7 @@ function BugHunt() {
 /**
  * Booking form for schools. Sending needs an Anobyt account: the form is pre-filled from the
  * account, the saved profile and the last request, every request is kept on the sender's
- * dashboard, and it reaches the Anobyt team over WhatsApp with all the details.
+ * account page, and it reaches the Anobyt team over WhatsApp with all the details.
  */
 function BookingForm() {
   const { user, loaded } = useAccount();
@@ -293,7 +293,7 @@ function BookingSignIn() {
         🔐
       </div>
       <h3>Sign in to book a workshop</h3>
-      <p>It takes a minute. We'll fill in your details for you, and you can follow every request from your dashboard.</p>
+      <p>It takes a minute. We'll fill in your details for you, and you can follow every request from your account.</p>
       <div className="row" style={{ justifyContent: "center" }}>
         <Link className="jr-btn" style={tint(C.orange)} to={`/login?next=${next}`}>
           Sign in
@@ -389,14 +389,14 @@ function BookingFormFor({ user }) {
         <h3>Almost done: press Send in WhatsApp</h3>
         <p>
           Thanks, {form.name.split(" ")[0]}. WhatsApp opened with your request for {form.school}. Press <b>Send</b> there and we'll call you within a day. The
-          request is also saved on your dashboard.
+          request is also saved in your account.
         </p>
         <div className="row" style={{ justifyContent: "center" }}>
           <a className="jr-btn" style={tint(C.green)} href={wa} target="_blank" rel="noopener noreferrer">
             <WhatsAppIcon className="h-4 w-4" /> Open WhatsApp again
           </a>
-          <Link className="jr-btn ghost" to="/dashboard">
-            Go to my dashboard
+          <Link className="jr-btn ghost" to="/account">
+            See it in my account
           </Link>
         </div>
         <button

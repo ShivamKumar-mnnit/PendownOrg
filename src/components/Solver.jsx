@@ -179,7 +179,7 @@ export default function Solver({ p, compact = false, onSolved }) {
                   </b>
                   {result.ok && result.mode !== "run" && (
                     <span>
-                      {result.solved === "new" ? " Added to your dashboard." : result.solved === "already" ? " Already counted on your dashboard." : " Marked as solved."}{" "}
+                      {result.solved === "new" ? " Added to your account." : result.solved === "already" ? " Already counted on your account." : " Marked as solved."}{" "}
                       {result.solved === null && (
                         <Link to="/account" className="linkish">
                           Sign in to save progress

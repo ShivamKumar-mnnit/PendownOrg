@@ -18,7 +18,7 @@ const JOURNEY = [
   [GraduationCap, "Pick your year", "Problems are arranged for 1st, 2nd, 3rd and 4th year."],
   [BookOpenCheck, "Solve free problems", "Every year starts with free problems in every topic. No payment needed."],
   [Unlock, "Unlock premium", "Get every premium problem, plus solutions where your year allows."],
-  [CheckCircle2, "Track your progress", "Each accepted solution is saved to your dashboard."],
+  [CheckCircle2, "Track your progress", "Each accepted solution is saved to your account."],
 ];
 
 export default function Problems() {
@@ -78,7 +78,7 @@ export default function Problems() {
 
       {solved.size > 0 && (
         <p className="note" style={{ marginTop: 18 }}>
-          You've solved {solved.size} problem{solved.size > 1 ? "s" : ""} so far. <Link to="/dashboard" className="linkish">See your dashboard</Link>
+          You've solved {solved.size} problem{solved.size > 1 ? "s" : ""} so far. <Link to="/account" className="linkish">See your account</Link>
         </p>
       )}
 

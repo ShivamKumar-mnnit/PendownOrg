@@ -31,7 +31,7 @@ const EXPLORE = [
   ["/compiler", "Online compiler", "Run code in your browser"],
   ["/practice", "Tests and assessments", "MCQ, coding and Olympiad tests"],
   ["/tests", "Create tests", "Build tests for your students"],
-  ["/dashboard", "Student dashboard", "Track solves, rank and rewards"],
+  ["/account", "Your account", "Your details, requests and activity"],
   ["/colleges", "For colleges", "Onboard a whole batch"],
   ["/government-exams", "Government exam preparation", "SSC, Banking, Railways, UPSC and more"],
   ["/junior", "Anobyt Junior", "Workshops for schools, classes 6 to 12"],

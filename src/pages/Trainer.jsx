@@ -25,8 +25,8 @@ export default function Trainer() {
           You're signed in as {user.name} ({ROLE_LABELS[user.role] || user.role}). This page is for trainers.
         </Head>
         <div className="row">
-          <Link className="btn" to="/dashboard">
-            Go to your dashboard
+          <Link className="btn" to="/account">
+            Go to your account
           </Link>
           <button type="button" className="btn ghost" onClick={() => logout()}>
             <LogOut className="h-4 w-4" /> Sign out

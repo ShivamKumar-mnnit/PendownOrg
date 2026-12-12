@@ -25,7 +25,6 @@ const TakeTest = lazy(() => import("./pages/TakeTest"));
 const CreateTest = lazy(() => import("./pages/CreateTest"));
 const Problems = lazy(() => import("./pages/Problems"));
 const Problem = lazy(() => import("./pages/Problem"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Talks = lazy(() => import("./pages/Talks"));
 const Faq = lazy(() => import("./pages/Faq"));
 const About = lazy(() => import("./pages/About"));
@@ -44,7 +43,6 @@ const Workspace = lazy(() => import("./pages/Workspace"));
 const Exam = lazy(() => import("./pages/Exam"));
 const ExamResult = lazy(() => import("./pages/Exam").then((m) => ({ default: m.Result })));
 const Trainer = lazy(() => import("./pages/Trainer"));
-const CodeRoom = lazy(() => import("./pages/CodeRoom"));
 const InterviewReport = lazy(() => import("./pages/InterviewReport"));
 const Login = lazy(() => import("./pages/Login"));
 const CodevitaHub = lazy(() => import("./pages/codevita/Hub"));
@@ -112,9 +110,9 @@ export default function App() {
           <Route path="/problems/:bookId" element={lazyPage(<Problems />)} />
           <Route path="/problems/year/:year" element={lazyPage(<YearPractice />)} />
           <Route path="/problem/:id" element={lazyPage(<Problem />)} />
-          <Route path="/dashboard" element={<RequireAuth>{lazyPage(<Dashboard />)}</RequireAuth>} />
+          {/* The dashboard became the account page. */}
+          <Route path="/dashboard" element={<Navigate to="/account" replace />} />
           <Route path="/trainer" element={lazyPage(<Trainer />)} />
-          <Route path="/code-room/:id" element={lazyPage(<CodeRoom />)} />
           <Route path="/interview-report/:id" element={lazyPage(<InterviewReport />)} />
           <Route path="/talks" element={lazyPage(<Talks />)} />
           <Route path="/talks/:id" element={lazyPage(<EventDetail />)} />

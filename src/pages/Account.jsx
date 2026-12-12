@@ -1,16 +1,17 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Clock, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
+import { Activity as Activity_, BookOpen, ClipboardList, Crown, LayoutDashboard, LogOut, Receipt, ShieldCheck, Video } from "lucide-react";
 import { Page } from "../components/ui";
 import { auth } from "../lib/auth";
-import { logout, myPayments, rupees, useAccount } from "../lib/account";
+import { logout, useAccount } from "../lib/account";
 import { useProfile } from "../lib/profile";
 import MyDetails from "../components/MyDetails";
+import MyRequests from "../components/MyRequests";
 import { ROLE_LABELS, fmtDay, homeFor, isAdminRole } from "../lib/dataService";
 import { usePageSEO } from "../lib/seo";
 
 export default function Account() {
-  usePageSEO({ title: "Your account", description: "Your Anobyt profile, password and purchases.", path: "/account", noindex: true });
+  usePageSEO({ title: "Your account", description: "Your Anobyt details, requests and activity.", path: "/account", noindex: true });
   const { user, features, loaded } = useAccount();
   const location = useLocation();
   if (!loaded) return <Page narrow={520}><p className="note">Loading…</p></Page>;
@@ -20,17 +21,13 @@ export default function Account() {
 }
 
 function Profile({ user, features }) {
-  const [pays, setPays] = useState(null);
   const profile = useProfile(user);
-  useEffect(() => {
-    myPayments().then(setPays, () => setPays([]));
-  }, []);
   const owned = Object.entries(features || {}).filter(([, f]) => f.has);
   const courseGrants = (user.grants || []).filter((g) => g.type !== "feature");
   const admin = isAdminRole(user);
 
   return (
-    <Page narrow={980}>
+    <Page narrow={1100}>
       <div className="admin-top">
         <div>
           <span className="eyebrow">{ROLE_LABELS[user.role] || "Account"}</span>
@@ -40,12 +37,9 @@ function Profile({ user, features }) {
           </p>
         </div>
         <div className="row">
-          <Link className="btn" to={homeFor(user)}>
-            <LayoutDashboard className="h-4 w-4" /> {user.role === "SUPERADMIN" ? "Admin panel" : admin ? "Trainer dashboard" : "Dashboard"}
-          </Link>
           {admin && (
-            <Link className="btn ghost" to="/workspace">
-              College panel
+            <Link className="btn" to={homeFor(user)}>
+              <LayoutDashboard className="h-4 w-4" /> {user.role === "SUPERADMIN" ? "Admin panel" : "Trainer dashboard"}
             </Link>
           )}
           <button type="button" className="btn ghost" onClick={() => logout()}>
@@ -55,28 +49,24 @@ function Profile({ user, features }) {
       </div>
 
       <div className="two" style={{ gap: 20, alignItems: "start" }}>
-        <MyDetails user={user} profile={profile} />
-
-        <div className="panel">
-          <h3 style={{ fontSize: 19 }}>Password and sign-in</h3>
-          <SignInMethods user={user} />
-          <div style={{ borderTop: "1px solid var(--color-border)", marginTop: 20, paddingTop: 16 }}>
-            <p className="note" style={{ marginTop: 0, fontSize: 14 }}>Lost a phone or used a shared computer? Sign out every device at once.</p>
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => confirm("Sign out on every device, including this one?") && logout(true)}
-            >
-              Sign out everywhere
+        <MyDetails user={user} profile={profile}>
+          <div style={{ borderTop: "1px solid var(--color-border)", marginTop: 18, paddingTop: 14 }}>
+            <h4 style={{ fontSize: 15, margin: 0 }}>Password and sign-in</h4>
+            <SignInMethods user={user} />
+            <button type="button" className="linkish" onClick={() => confirm("Sign out on every device, including this one?") && logout(true)}>
+              Sign out on every device
             </button>
           </div>
-        </div>
+        </MyDetails>
+        <MyRequests user={user} />
       </div>
 
       <div className="panel" style={{ marginTop: 20 }}>
-        <h3 style={{ fontSize: 19 }}>Your premium access</h3>
+        <h3 style={{ fontSize: 19, display: "flex", gap: 8, alignItems: "center" }}>
+          <Crown className="h-5 w-5" /> Your premium access
+        </h3>
         {features === null ? (
-          <p className="note">Purchases couldn't be loaded right now.</p>
+          <p className="note">Nothing premium yet. Free courses, problems and the compiler are open to you.</p>
         ) : (
           <>
             {!owned.length && !courseGrants.length && <p className="note">Nothing premium yet. Free courses, problems and the compiler are open to you.</p>}
@@ -102,51 +92,46 @@ function Profile({ user, features }) {
         </Link>
       </div>
 
-      <h3 style={{ fontSize: 19, margin: "28px 0 12px" }}>Purchases</h3>
-      {pays === null ? (
-        <p className="note">Loading…</p>
-      ) : !pays.length ? (
-        <div className="empty">
-          <b>No purchases yet</b>
-          <span>When you buy a course or a tool it shows up here.</span>
-        </div>
-      ) : (
-        <div className="tablewrap">
-          <table className="dtable">
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Amount</th>
-                <th>Date</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pays.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.title}</td>
-                  <td>{rupees(p.amount)}</td>
-                  <td>{fmtDay(p.createdAt)}</td>
-                  <td>
-                    {p.status === "paid" ? (
-                      <span className="ok">
-                        <CheckCircle2 className="h-4 w-4" style={{ display: "inline", verticalAlign: -3 }} /> Paid
-                      </span>
-                    ) : p.status === "pending" ? (
-                      <span className="note">
-                        <Clock className="h-4 w-4" style={{ display: "inline", verticalAlign: -3 }} /> Waiting for confirmation
-                      </span>
-                    ) : (
-                      <span className="bad">{p.status === "rejected" ? "Not confirmed" : "Failed"}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Activity />
     </Page>
+  );
+}
+
+const ACTIVITY_SOON = [
+  [ClipboardList, "Tests", "Tests you take and your scores"],
+  [Video, "Interviews", "Mock interviews and score cards"],
+  [BookOpen, "Courses", "Lessons you complete"],
+  [Receipt, "Payments", "Purchases and receipts"],
+];
+
+/** Everything the person does on Anobyt. Being built: shows what is coming. */
+function Activity() {
+  return (
+    <section style={{ marginTop: 32 }}>
+      <div className="seg tabs act-tabs" role="tablist" style={{ marginBottom: 14, display: "inline-flex", width: "auto" }}>
+        <button type="button" role="tab" aria-selected="true" className="on">
+          <Activity_ className="h-4 w-4" /> Activity
+        </button>
+      </div>
+      <div className="panel">
+        <div className="empty" style={{ margin: 0 }}>
+          <b>Your activity will show here soon</b>
+          <span>We are building one place for everything you do on Anobyt.</span>
+        </div>
+        <ul className="act-soon">
+          {ACTIVITY_SOON.map(([Icon, t, x]) => (
+            <li key={t}>
+              <Icon className="h-5 w-5" />
+              <span>
+                <b>{t}</b>
+                <small>{x}</small>
+              </span>
+              <em>Coming soon</em>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
 

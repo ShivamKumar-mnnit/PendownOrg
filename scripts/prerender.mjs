@@ -418,7 +418,7 @@ function sitemap(list) {
 }
 
 // Signed-in and one-off pages that shouldn't show up in search.
-const PRIVATE = ["/admin", "/account", "/dashboard", "/trainer", "/workspace", "/login", "/verify-email", "/reset-password", "/exam/", "/t/", "/results/", "/assessment/", "/take", "/code-room/", "/interview-report/", "/ms-auth.html"];
+const PRIVATE = ["/admin", "/account", "/trainer", "/workspace", "/login", "/verify-email", "/reset-password", "/exam/", "/t/", "/results/", "/assessment/", "/take", "/code-room/", "/interview-report/", "/ms-auth.html"];
 // AI and search crawlers, listed so it's explicit they're welcome.
 const BOTS = ["Googlebot", "Bingbot", "GPTBot", "ChatGPT-User", "OAI-SearchBot", "ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot", "Applebot-Extended", "CCBot", "meta-externalagent", "DuckDuckBot", "YandexBot"];
 
