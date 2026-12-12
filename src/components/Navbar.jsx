@@ -384,6 +384,13 @@ export default function Navbar() {
 
   return (
     <>
+      <div className="announce maint" role="status">
+        <div className="wrap">
+          <span>
+            🛠️ We're under scheduled maintenance. <b>Something big is coming soon…</b>
+          </span>
+        </div>
+      </div>
       {ann?.active && ann.text && (
         <div className="announce">
           <div className="wrap">

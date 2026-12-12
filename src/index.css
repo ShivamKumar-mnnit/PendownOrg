@@ -848,6 +848,8 @@ select option {
   .announce { background: color-mix(in srgb, var(--color-gold) 16%, var(--color-surface)); border-bottom: 1px solid var(--color-border); font-size: 14px; }
   .announce .wrap { display: flex; gap: 14px; justify-content: center; align-items: center; padding-top: 9px; padding-bottom: 9px; flex-wrap: wrap; text-align: center; }
   .announce a { font-weight: 700; color: var(--color-accent); }
+  .announce.maint { background: linear-gradient(90deg, #3b3fb8, #6d5bd0); color: #fff; border-bottom: 0; }
+  .announce.maint b { color: #ffe8a3; }
   .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .seg.tabs { display: flex; flex-wrap: wrap; }
   .back { display: inline-block; margin-bottom: 18px; }
