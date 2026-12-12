@@ -98,7 +98,7 @@ export default function Premium() {
                   ) : plan.paid ? (
                     <Buy item={{ type: "feature", id: p.id }} price={plan.price} label={`Get ${p.name.toLowerCase()}`} className={p.best ? "btn" : "btn ghost"} />
                   ) : (
-                    <Link className="btn ghost" to="/account?mode=signup">
+                    <Link className="btn ghost" to="/signup?next=/premium">
                       Free with an account
                     </Link>
                   )}

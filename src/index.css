@@ -1010,6 +1010,16 @@ select option {
   .kv { display: grid; grid-template-columns: 140px 1fr; gap: 10px 14px; margin: 14px 0 0; font-size: 15px; }
   .kv dt { color: var(--color-fg-muted); }
   .kv dd { margin: 0; font-weight: 500; }
+
+  /* Dashboard: requests the person has sent */
+  .req-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+  .req-list li { border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card-alt); overflow: hidden; }
+  .req-head { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 0; background: none; color: var(--color-fg); font: inherit; text-align: left; cursor: pointer; }
+  .req-head b { display: block; font-size: 15px; }
+  .req-head small { display: block; margin-top: 2px; font-size: 13px; color: var(--color-fg-muted); }
+  .req-status { flex-shrink: 0; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--color-accent-emerald); background: color-mix(in srgb, var(--color-accent-emerald) 12%, transparent); }
+  .req-body { padding: 0 14px 14px; border-top: 1px solid var(--color-border); }
+  @media (max-width: 520px) { .kv { grid-template-columns: 110px 1fr; } }
   .modal-back { position: fixed; inset: 0; z-index: 80; background: rgba(10, 12, 28, 0.55); display: grid; place-items: center; padding: 16px; }
   .modal { position: relative; width: 100%; max-width: 480px; max-height: 90vh; overflow: auto; }
   .modal h3 { font-size: 21px; margin-bottom: 10px; padding-right: 36px; }

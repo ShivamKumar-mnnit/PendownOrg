@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
-import { CheckCircle2, Clock, LayoutDashboard, LogOut, MailWarning, ShieldCheck } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { CheckCircle2, Clock, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
 import { Page } from "../components/ui";
-import { ChangePasswordForm } from "../components/AuthForms";
-import { logout, myPayments, rupees, updateProfile, useAccount } from "../lib/account";
-import { ROLE_LABELS, authApi, fmtDay, homeFor, isAdminRole } from "../lib/dataService";
+import { auth } from "../lib/auth";
+import { logout, myPayments, rupees, useAccount } from "../lib/account";
+import { useProfile } from "../lib/profile";
+import MyDetails from "../components/MyDetails";
+import { ROLE_LABELS, fmtDay, homeFor, isAdminRole } from "../lib/dataService";
 import { usePageSEO } from "../lib/seo";
 
 export default function Account() {
@@ -19,7 +21,7 @@ export default function Account() {
 
 function Profile({ user, features }) {
   const [pays, setPays] = useState(null);
-  const [edit, setEdit] = useState(false);
+  const profile = useProfile(user);
   useEffect(() => {
     myPayments().then(setPays, () => setPays([]));
   }, []);
@@ -34,7 +36,7 @@ function Profile({ user, features }) {
           <span className="eyebrow">{ROLE_LABELS[user.role] || "Account"}</span>
           <h1 style={{ fontSize: 34, marginTop: 8 }}>Hi, {user.name.split(" ")[0]}</h1>
           <p className="note" style={{ marginTop: 4 }}>
-            {[user.email, user.college, user.regNo && `Reg. no ${user.regNo}`].filter(Boolean).join(" · ")}
+            {[user.email, profile.organization, user.createdAt && `Member since ${fmtDay(user.createdAt)}`].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="row">
@@ -52,63 +54,12 @@ function Profile({ user, features }) {
         </div>
       </div>
 
-      {user.email && !user.emailVerified && !user.googleLinked && <VerifyBanner email={user.email} />}
-
       <div className="two" style={{ gap: 20, alignItems: "start" }}>
-        <div className="panel">
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-            <h3 style={{ fontSize: 19 }}>Profile</h3>
-            <button type="button" className="linkish" onClick={() => setEdit(!edit)}>
-              {edit ? "Close" : "Edit"}
-            </button>
-          </div>
-          {edit ? (
-            <ProfileForm user={user} onDone={() => setEdit(false)} />
-          ) : (
-            <dl className="kv">
-              <dt>Name</dt>
-              <dd>{user.name}</dd>
-              <dt>Email</dt>
-              <dd>
-                {user.email || "—"}{" "}
-                {user.emailVerified && <ShieldCheck className="h-4 w-4 ok" style={{ display: "inline", verticalAlign: -3 }} aria-label="Confirmed" />}
-              </dd>
-              <dt>Phone</dt>
-              <dd>{user.phone || "—"}</dd>
-              {admin ? (
-                <>
-                  <dt>Organisation</dt>
-                  <dd>{user.organization || "—"}</dd>
-                </>
-              ) : (
-                <>
-                  <dt>College</dt>
-                  <dd>{user.college || "—"}</dd>
-                  <dt>Domain</dt>
-                  <dd>{user.domain || "—"}</dd>
-                  <dt>Resume</dt>
-                  <dd>
-                    {user.resumeLink ? (
-                      <a className="linkish" href={user.resumeLink} target="_blank" rel="noopener noreferrer">
-                        Open
-                      </a>
-                    ) : (
-                      "—"
-                    )}
-                  </dd>
-                </>
-              )}
-              <dt>Member since</dt>
-              <dd>{fmtDay(user.createdAt)}</dd>
-            </dl>
-          )}
-        </div>
+        <MyDetails user={user} profile={profile} />
 
         <div className="panel">
           <h3 style={{ fontSize: 19 }}>Password and sign-in</h3>
-          <div style={{ marginTop: 14 }}>
-            <ChangePasswordForm />
-          </div>
+          <SignInMethods user={user} />
           <div style={{ borderTop: "1px solid var(--color-border)", marginTop: 20, paddingTop: 16 }}>
             <p className="note" style={{ marginTop: 0, fontSize: 14 }}>Lost a phone or used a shared computer? Sign out every device at once.</p>
             <button
@@ -125,11 +76,7 @@ function Profile({ user, features }) {
       <div className="panel" style={{ marginTop: 20 }}>
         <h3 style={{ fontSize: 19 }}>Your premium access</h3>
         {features === null ? (
-          <p className="note">
-            {user.email && !user.emailVerified && !user.googleLinked
-              ? "Confirm your email to link purchases made with this address."
-              : "Purchases couldn't be loaded right now."}
-          </p>
+          <p className="note">Purchases couldn't be loaded right now.</p>
         ) : (
           <>
             {!owned.length && !courseGrants.length && <p className="note">Nothing premium yet. Free courses, problems and the compiler are open to you.</p>}
@@ -203,82 +150,63 @@ function Profile({ user, features }) {
   );
 }
 
-function VerifyBanner({ email }) {
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="panel" style={{ marginBottom: 20, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-      <MailWarning className="h-5 w-5" style={{ color: "var(--color-accent)", flexShrink: 0 }} />
-      <div style={{ flex: 1, minWidth: 220 }}>
-        <b>Confirm your email</b>
-        <p className="note" style={{ margin: "2px 0 0", fontSize: 14 }}>
-          {msg || `We sent a link to ${email}. Confirming it keeps your account recoverable.`}
-        </p>
-      </div>
-      <button
-        type="button"
-        className="btn ghost"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            setMsg((await authApi.resendVerification())?.message || "A new link is on its way.");
-          } catch (e) {
-            setMsg(e.message);
-          }
-          setBusy(false);
-        }}
-      >
-        {busy ? "Sending…" : "Resend link"}
-      </button>
-    </div>
-  );
-}
+const PROVIDERS = [
+  ["google", "Google"],
+  ["github", "GitHub"],
+];
 
-function ProfileForm({ user, onDone }) {
-  const admin = isAdminRole(user);
-  const [f, setF] = useState({ name: user.name || "", phone: user.phone || "", domain: user.domain || "", resumeLink: user.resumeLink || "", organization: user.organization || "" });
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  async function save(e) {
-    e.preventDefault();
-    setMsg("");
-    setBusy(true);
+/** Password status, Google / GitHub connections. Passwords are set or changed with an email code. */
+function SignInMethods({ user }) {
+  const [params] = useSearchParams();
+  const linked = params.get("linked");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState("");
+  const byProvider = new Map((user.linkedProviders || []).map((p) => [p.provider, p]));
+
+  async function connect(provider) {
+    setErr("");
+    setBusy(provider);
     try {
-      const body = { name: f.name.trim(), phone: f.phone.trim() };
-      if (admin) body.organization = f.organization.trim();
-      else Object.assign(body, { domain: f.domain.trim(), resumeLink: f.resumeLink.trim() });
-      await updateProfile(body);
-      onDone();
-    } catch (x) {
-      setMsg(x.message);
+      await auth.linkProvider(provider); // navigates away on success
+    } catch (e) {
+      setErr(e.message);
+      setBusy("");
     }
-    setBusy(false);
   }
+
   return (
-    <form onSubmit={save}>
-      <label className="l">Name</label>
-      <input className="inp" value={f.name} onChange={set("name")} required maxLength={100} />
-      <label className="l">Phone</label>
-      <input className="inp" type="tel" value={f.phone} onChange={set("phone")} maxLength={20} />
-      {admin ? (
-        <>
-          <label className="l">Organisation</label>
-          <input className="inp" value={f.organization} onChange={set("organization")} maxLength={150} />
-        </>
-      ) : (
-        <>
-          <label className="l">Domain</label>
-          <input className="inp" value={f.domain} onChange={set("domain")} maxLength={100} placeholder="SDE, Data, Product…" />
-          <label className="l">Resume link</label>
-          <input className="inp" type="url" value={f.resumeLink} onChange={set("resumeLink")} maxLength={1000} placeholder="https://drive.google.com/…" />
-        </>
-      )}
-      {msg && <p className="note bad">{msg}</p>}
-      <button className="btn" style={{ marginTop: 14 }} disabled={busy}>
-        {busy ? "Saving…" : "Save"}
-      </button>
-    </form>
+    <div style={{ marginTop: 14 }}>
+      {linked && <p className="note ok" style={{ marginTop: 0 }}>{linked} is now connected to your account.</p>}
+      <dl className="kv">
+        <dt>Password</dt>
+        <dd>
+          {user.hasPassword === false ? "Not set" : "Set"}{" "}
+          <Link className="linkish" to="/forgot-password" style={{ marginLeft: 8 }}>
+            {user.hasPassword === false ? "Set a password" : "Change it"}
+          </Link>
+        </dd>
+        {PROVIDERS.map(([id, label]) => {
+          const p = byProvider.get(id);
+          return (
+            <Fragment key={id}>
+              <dt>{label}</dt>
+              <dd>
+                {p ? (
+                  <span className="ok">
+                    <ShieldCheck className="h-4 w-4" style={{ display: "inline", verticalAlign: -3 }} /> Connected{p.email ? ` (${p.email})` : ""}
+                  </span>
+                ) : (
+                  <button type="button" className="linkish" disabled={!!busy} onClick={() => connect(id)}>
+                    {busy === id ? "Opening…" : `Connect ${label}`}
+                  </button>
+                )}
+              </dd>
+            </Fragment>
+          );
+        })}
+      </dl>
+      <p className="note" style={{ fontSize: 13 }}>We email you a code to confirm it's you before a password is set or changed. Changing it signs out every device.</p>
+      {err && <p className="note bad">{err}</p>}
+    </div>
   );
 }

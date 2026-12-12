@@ -1,11 +1,13 @@
-import { Suspense, lazy, useEffect, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
-import { Award, Bell, CalendarClock, ClipboardList, ExternalLink, FileText, PlayCircle, Plus, Video } from "lucide-react";
+import { Fragment, Suspense, lazy, useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { Award, Bell, CalendarClock, ClipboardList, ExternalLink, FileText, PlayCircle, Plus, Send, Video } from "lucide-react";
 import { Head, Page } from "../components/ui";
-import { SignInForm } from "../components/AuthForms";
 import { YEAR_NAMES, usePractice, useSolved } from "../lib/problemBank";
 import { REWARDS } from "../lib/student";
 import { useAccount } from "../lib/account";
+import { REQUEST_KINDS, useProfile, useRequests } from "../lib/profile";
+import MyDetails from "../components/MyDetails";
+import { buildAdminWaLink } from "../lib/whatsapp";
 import { INTERVIEW_STATUS, fmtDay, fmtWhen, isAdminRole, ordinal, pct, studentApi, testWindow } from "../lib/dataService";
 import { usePageSEO } from "../lib/seo";
 
@@ -19,8 +21,9 @@ function useLoad(fn) {
     let on = true;
     fn().then(
       (d) => on && setV(d ?? []),
-      // 404: a data-service version without this feature yet; show it as empty, not as an error.
-      (e) => on && setV(e.status === 404 ? [] : { error: e.message }),
+      // 404: a data-service version without this feature yet. 401/403: the data service (being
+      // retired) doesn't accept auth-service tokens. Either way: empty, not an error.
+      (e) => on && setV([401, 403, 404].includes(e.status) ? [] : { error: e.message }),
     );
     return () => {
       on = false;
@@ -32,17 +35,12 @@ function useLoad(fn) {
 export default function Dashboard() {
   usePageSEO({ title: "Dashboard", description: "Your tests, interviews, scorecard and practice progress.", path: "/dashboard", noindex: true });
   const { user, loaded } = useAccount();
-  const nav = useNavigate();
+  const profile = useProfile(user);
   const [addCoding, setAddCoding] = useState(0);
 
   if (!loaded) return <Page narrow={520}><p className="note">Loading…</p></Page>;
-  if (!user)
-    return (
-      <Page narrow={480}>
-        <Head title="Student dashboard">Sign in to see your tests, interview slots, scorecard and announcements.</Head>
-        <SignInForm onMode={(m) => nav(`/login?mode=${m}&next=/dashboard`)} />
-      </Page>
-    );
+  // The route is wrapped in RequireAuth; this only covers signing out while on the page.
+  if (!user) return <Navigate to="/login?next=/dashboard" replace />;
 
   // Trainers and super admins have their own dashboard.
   if (isAdminRole(user)) return <Navigate to="/trainer" replace />;
@@ -50,7 +48,7 @@ export default function Dashboard() {
     <Page>
       <div className="admin-top">
         <div>
-          <span className="eyebrow">{user.college || "Dashboard"}</span>
+          <span className="eyebrow">{profile.organization || "Dashboard"}</span>
           <h1 style={{ fontSize: "clamp(28px, 4vw, 38px)", marginTop: 6 }}>Welcome, {user.name.split(" ")[0]}</h1>
         </div>
         <div className="row">
@@ -68,6 +66,10 @@ export default function Dashboard() {
             Your account
           </Link>
         </div>
+      </div>
+      <div className="two" style={{ gap: 20, alignItems: "start", marginBottom: 8 }}>
+        <MyDetails user={user} profile={profile} />
+        <MyRequests user={user} />
       </div>
       <StudentArea
         coding={
@@ -332,6 +334,60 @@ function Announcements({ data }) {
           <p style={{ margin: "4px 0 0", color: "var(--color-fg-muted)", whiteSpace: "pre-wrap" }}>{a.message}</p>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Requests this person has sent (school workshop bookings, …), newest first. */
+function MyRequests({ user }) {
+  const reqs = useRequests(user);
+  const [open, setOpen] = useState(null);
+  return (
+    <div className="panel">
+      <h3 style={{ fontSize: 19, display: "flex", gap: 8, alignItems: "center" }}>
+        <Send className="h-5 w-5" /> Your requests
+      </h3>
+      {!reqs.length ? (
+        <div className="empty" style={{ marginTop: 14 }}>
+          <b>No requests yet</b>
+          <span>
+            Booking a workshop for your school? <Link className="linkish" to="/junior#book-workshop">Send a request</Link> and it shows up here.
+          </span>
+        </div>
+      ) : (
+        <ul className="req-list">
+          {reqs.map((r) => (
+            <li key={r.id}>
+              <button type="button" className="req-head" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
+                <span>
+                  <b>{r.title}</b>
+                  <small>
+                    {REQUEST_KINDS[r.kind] || "Request"} · {fmtDay(r.createdAt)}
+                  </small>
+                </span>
+                <span className="req-status">Sent on WhatsApp</span>
+              </button>
+              {open === r.id && (
+                <div className="req-body">
+                  <dl className="kv">
+                    {Object.entries(r.data)
+                      .filter(([, v]) => v)
+                      .map(([k, v]) => (
+                        <Fragment key={k}>
+                          <dt style={{ textTransform: "capitalize" }}>{k}</dt>
+                          <dd>{v}</dd>
+                        </Fragment>
+                      ))}
+                  </dl>
+                  <a className="btn ghost" style={{ marginTop: 12 }} href={buildAdminWaLink(`Hi Anobyt! Following up on my request: ${r.title} (sent ${fmtDay(r.createdAt)}).`)} target="_blank" rel="noopener noreferrer">
+                    Follow up on WhatsApp
+                  </a>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

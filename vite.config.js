@@ -41,6 +41,13 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), compileApiPlugin()],
   server: {
     proxy: {
+      // The auth service (sign-in) also only allows the anobyt.in origins, same trick as /ds.
+      '/auth-api': {
+        target: 'https://auth.anobyt.in',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/auth-api/, ''),
+        configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
+      },
       // The data service only allows the https://anobyt.in origin (CORS), so in
       // dev the browser calls /ds/* on this server and Vite forwards it without
       // the Origin header. Production calls the data service directly.

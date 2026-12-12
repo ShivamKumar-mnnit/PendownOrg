@@ -1,28 +1,22 @@
-// The signed-in account. Sign-in happens on the Anobyt data service
-// (src/lib/dataService.js); its token is also sent to the Netlify functions
-// as `x-user-token`, which link it to the purchases / premium record with the
-// same email (src/lib/server/auth.js). Every page reads it through useAccount().
+// The signed-in account. Sign-in happens only on the Anobyt Machine Token Service
+// (src/lib/auth.js, auth.anobyt.in). Its access token is what every Anobyt API gets: the
+// data service (Authorization) and the site's own /api functions (x-user-token).
+// Every page reads the account through useAccount().
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { call } from "./testsApi";
-import { authApi, getToken, onSignedOut, setToken } from "./dataService";
+import { auth, currentAccessToken, hasSession, onAuthChange } from "./auth";
 
 const enc = encodeURIComponent;
 
-// Tokens from the old Netlify-only accounts no longer work; drop them.
-try {
-  localStorage.removeItem("anobyt_user_token");
-} catch {
-  /* storage blocked */
-}
-
-export const getUserToken = getToken;
-export const userHeaders = () => (getToken() ? { "x-user-token": getToken() } : {});
+export const getUserToken = () => currentAccessToken() || "";
+export const userHeaders = () => (currentAccessToken() ? { "x-user-token": currentAccessToken() } : {});
 const authed = (path, opts = {}) => call(path, { ...opts, headers: { ...userHeaders(), ...opts.headers } });
 
 // ---- Shared account state (one fetch per page load, all components stay in sync) ----
 
-// user: the data-service profile, plus the purchases record's grants/progress when linked.
+// user: the auth-service profile, plus the purchases record's grants/progress when linked.
+// Roles come only from the auth service (the data service is being retired).
 let state = { user: null, features: null, loaded: false };
 const subs = new Set();
 function setState(next) {
@@ -30,48 +24,60 @@ function setState(next) {
   subs.forEach((f) => f(state));
 }
 
-/** Data-service user + linked purchases record -> the shape the pages use. */
-function merge(dsUser, local) {
-  if (!dsUser) return null;
+/** "ROLE_SUPER_ADMIN", "super_admin", "SUPERADMIN" -> "SUPERADMIN". */
+const normRole = (r) => String(r || "").toUpperCase().replace(/^ROLE_/, "").replace(/[_\s-]/g, "");
+
+/** Role used for routing: SUPERADMIN (admin panel), ADMIN (trainer) or STUDENT (everyone else). */
+function roleOf(roles) {
+  const set = new Set(roles.map(normRole));
+  if (set.has("SUPERADMIN")) return "SUPERADMIN";
+  if (set.has("ADMIN")) return "ADMIN";
+  return "STUDENT";
+}
+
+/** Auth-service user + purchases record -> the shape the pages use. */
+function merge(me, local) {
+  if (!me) return null;
+  const roles = me.roles || [];
   return {
     ...(local || {}),
-    ...dsUser,
-    college: dsUser.college?.name || local?.college || "",
-    collegeCode: dsUser.college?.code || "",
-    collegeName: dsUser.college?.name || dsUser.organization || local?.collegeName || "",
+    id: me.id,
+    authId: me.id,
+    name: me.name || me.email,
+    email: me.email,
+    emailVerified: me.emailVerified !== false,
+    hasPassword: me.hasPassword,
+    linkedProviders: me.linkedProviders || [],
+    createdAt: me.createdAt,
+    roles,
+    role: roleOf(roles),
     grants: local?.grants || [],
     progress: local?.progress,
   };
 }
 
-/** Loads the purchases / premium features linked to the account (Netlify). */
-function loadFeatures(dsUser) {
-  if (dsUser.mustChangePassword) return Promise.resolve(null);
-  return authed("/api/auth/me").then(
-    (d) => d,
-    () => null,
-  );
-}
+/** Purchases / premium features linked to the account (the site's /api functions). */
+const loadFeatures = () => authed("/api/auth/me").catch(() => null);
 
 let loading = null;
 export function refreshAccount() {
-  if (!getToken()) {
+  if (!hasSession()) {
     setState({ user: null, features: null });
     return Promise.resolve(state);
   }
-  loading = authApi.me().then(
+  loading = auth.me().then(
     async (me) => {
-      const local = await loadFeatures(me);
+      const local = await loadFeatures();
       setState({ user: merge(me, local?.user), features: local?.features || null });
     },
-    (e) => {
-      if (e.status === 401 || e.status === 403) setToken("");
-      setState({ user: null, features: null });
-    },
+    () => setState({ user: null, features: null }),
   );
   return loading.then(() => state);
 }
-onSignedOut(() => setState({ user: null, features: null }));
+// Signed out anywhere (logout, a refresh token that stopped working): clear the account.
+onAuthChange((u) => {
+  if (!u) setState({ user: null, features: null });
+});
 
 const subscribe = (f) => {
   subs.add(f);
@@ -84,31 +90,23 @@ export function useAccount() {
   return useSyncExternalStore(subscribe, snapshot);
 }
 
-/** Saves the token from any login response and loads the account. */
-async function signedIn(d) {
-  if (!d?.token) return d; // sign-up that must confirm the email first
-  setToken(d.token);
-  setState({ user: merge(d.user, null), features: null });
+/** After any successful sign-in: load the full account and return it. */
+async function signedIn(r) {
+  setState({ user: merge(r.user, null), features: null });
   await refreshAccount();
-  return d;
+  return state.user;
 }
-export const signup = (data) => authApi.register(data).then(signedIn);
-export const login = (email, password) => authApi.login(email, password).then(signedIn);
-export const loginWithCollege = (code, regNo, password) => authApi.loginCollege(code, regNo, password).then(signedIn);
-export const loginWithGoogle = (idToken) => authApi.google(idToken).then(signedIn);
-export const resetPassword = (t, newPassword) => authApi.resetPassword(t, newPassword).then(signedIn);
-export const changePassword = (current, next) => authApi.changePassword(current, next).then(signedIn);
+export const loginWithPassword = (email, password) => auth.loginWithPassword(email, password).then(signedIn);
+export const verifyLoginOtp = (email, otp) => auth.verifyLoginOtp(email, otp).then(signedIn);
+export const verifySignup = (email, otp) => auth.verifySignup(email, otp).then(signedIn);
+export const exchangeOAuthCode = (code) => auth.exchangeOAuthCode(code).then(signedIn);
+
 export async function logout(everywhere = false) {
-  if (everywhere) await authApi.logoutAll().catch(() => null);
-  setToken("");
+  if (everywhere) await auth.logoutAll().catch(() => auth.logout());
+  else await auth.logout();
   setState({ user: null, features: null });
 }
-export const updateProfile = (data) =>
-  authApi.updateMe(data).then((me) => {
-    setState({ user: merge(me, state.user) });
-    return me;
-  });
-export const syncSolved = (ids) => (getUserToken() ? authed("/api/auth/progress", { method: "PUT", body: { solved: ids } }).catch(() => null) : Promise.resolve(null));
+export const syncSolved = (ids) => (hasSession() ? authed("/api/auth/progress", { method: "PUT", body: { solved: ids } }).catch(() => null) : Promise.resolve(null));
 export const myPayments = () => authed("/api/pay/mine").then((d) => d.payments);
 
 // ---- Payments ----

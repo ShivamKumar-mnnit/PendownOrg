@@ -1,334 +1,641 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, KeyRound, Mail } from "lucide-react";
-import Select from "./Select";
-import { Head, Page } from "./ui";
-import { changePassword, login, loginWithCollege, loginWithGoogle, signup } from "../lib/account";
-import { authApi, listColleges } from "../lib/dataService";
+import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2, Mail, MailCheck, ShieldCheck } from "lucide-react";
+import { auth, hasSession, PASSWORD_RULES, passwordOk } from "../lib/auth";
+import { loginWithPassword, logout, verifyLoginOtp, verifySignup } from "../lib/account";
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
+// Sign-in, sign-up and password reset on the Anobyt auth service. Exactly four ways in:
+// email + password, email code (OTP), Google and GitHub. Every successful sign-in calls
+// onSignedIn(user); the page decides where to go next.
 
-/**
- * Sign in with email + password, or college code + registration number
- * (students added by their college), or Google when VITE_GOOGLE_CLIENT_ID is set.
- * `onMode` switches the parent to "signup" / "forgot".
- */
-export function SignInForm({ onDone, onMode, adminOnly = false }) {
-  const [how, setHow] = useState("email");
-  const [f, setF] = useState({ email: "", password: "", college: "", regNo: "" });
-  const [colleges, setColleges] = useState(null);
+const NEXT_KEY = "anobyt_auth_next";
+/** Remembers where to return after the Google / GitHub round trip. */
+export const rememberNext = (next) => {
+  try {
+    if (next) sessionStorage.setItem(NEXT_KEY, next);
+    else sessionStorage.removeItem(NEXT_KEY);
+  } catch {
+    /* storage blocked: lands on the default page */
+  }
+};
+export const takeNext = () => {
+  try {
+    const v = sessionStorage.getItem(NEXT_KEY);
+    sessionStorage.removeItem(NEXT_KEY);
+    return v;
+  } catch {
+    return null;
+  }
+};
+
+const COPY = {
+  email: ["Welcome back", "Sign in to your tests, interviews, scorecards and courses."],
+  method: ["How do you want to sign in?", null],
+  password: ["Enter your password", null],
+  otp: ["Check your email", null],
+  signup: ["Create your account", "Free to create. Your progress and results stay with your account."],
+  "signup-otp": ["Verify your email", null],
+  forgot: ["Reset your password", "We'll email you a 6-digit code to confirm it's you."],
+  "forgot-otp": ["Enter the reset code", null],
+  "forgot-new": ["Choose a new password", "You'll be signed out of every other device."],
+  "forgot-done": ["Password changed", "Sign in with your new password."],
+};
+
+/** The whole sign-in / sign-up / reset flow. `initial`: "login" | "signup" | "forgot". */
+export function AuthFlow({ initial = "login", next, onSignedIn }) {
+  const [view, setView] = useState(initial === "signup" ? "signup" : initial === "forgot" ? "forgot" : "email");
+  const [email, setEmail] = useState("");
   const [err, setErr] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const [resetToken, setResetToken] = useState("");
 
-  useEffect(() => {
-    if (how !== "college" || colleges) return;
-    listColleges().then(setColleges, () => setColleges([]));
-  }, [how, colleges]);
-
-  async function submit(e) {
-    e.preventDefault();
+  const go = (v) => {
     setErr("");
+    setFieldErrors({});
+    setView(v);
+  };
+
+  /** Runs an API step with busy / error handling. Returns true on success. */
+  async function run(fn) {
+    setErr("");
+    setFieldErrors({});
     setBusy(true);
     try {
-      const d = how === "email" ? await login(f.email.trim(), f.password) : await loginWithCollege(f.college, f.regNo.trim(), f.password);
-      onDone?.(d);
-    } catch (x) {
-      setErr(x.message);
+      await fn();
+      return true;
+    } catch (e) {
+      if (e.code === "VALIDATION_FAILED" && Object.keys(e.fieldErrors).length) setFieldErrors(e.fieldErrors);
+      else setErr(e.message);
+      return false;
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
+  const done = (user) => onSignedIn?.(user);
+  const [title, lead] = COPY[view];
+  const shared = { email, busy, err, run, go };
+
   return (
-    <div className="panel">
-      {!adminOnly && (
-        <div className="seg tabs" style={{ marginBottom: 18 }}>
-          <button type="button" className={how === "email" ? "on" : ""} onClick={() => setHow("email")}>
-            <Mail className="h-4 w-4" /> Email
-          </button>
-          <button type="button" className={how === "college" ? "on" : ""} onClick={() => setHow("college")}>
-            <Building2 className="h-4 w-4" /> College ID
+    <div className="au-flow" key={view}>
+      {!["email", "signup", "forgot"].includes(view) && view !== "forgot-done" && (
+        <button
+          type="button"
+          className="au-back"
+          onClick={() => go(view.startsWith("signup") ? "signup" : view.startsWith("forgot") ? "forgot" : view === "method" ? "email" : "method")}
+        >
+          <ArrowLeft className="h-4 w-4" /> Back
+        </button>
+      )}
+      <h1 className="au-title">{title}</h1>
+      {lead && <p className="au-lead">{lead}</p>}
+      {["method", "password", "otp", "signup-otp", "forgot-otp"].includes(view) && (
+        <button type="button" className="au-chip" onClick={() => go(view.startsWith("signup") ? "signup" : view.startsWith("forgot") ? "forgot" : "email")} title="Use a different email">
+          <Mail className="h-4 w-4" /> {email} <span>Change</span>
+        </button>
+      )}
+
+      {view === "email" && (
+        <EmailStep
+          {...shared}
+          onEmail={(e) => {
+            setEmail(e);
+            go("method");
+          }}
+          next={next}
+          onSignup={() => go("signup")}
+        />
+      )}
+      {view === "method" && (
+        <MethodStep
+          {...shared}
+          onPassword={() => go("password")}
+          onOtp={async () => (await run(() => auth.requestLoginOtp(email))) && go("otp")}
+        />
+      )}
+      {view === "password" && (
+        <PasswordStep {...shared} onSubmit={(p) => run(async () => done(await loginWithPassword(email, p)))} onForgot={() => go("forgot")} onOtp={() => go("method")} />
+      )}
+      {view === "otp" && (
+        <OtpStep
+          {...shared}
+          text={<>If an account exists for this email, we sent a 6-digit code to it. It's valid for 10 minutes.</>}
+          onVerify={(otp) => run(async () => done(await verifyLoginOtp(email, otp)))}
+          onResend={() => run(() => auth.requestLoginOtp(email))}
+          cta="Sign in"
+        />
+      )}
+
+      {view === "signup" && (
+        <SignupStep
+          {...shared}
+          fieldErrors={fieldErrors}
+          next={next}
+          onSubmit={(f) =>
+            run(async () => {
+              await auth.signup(f.name, f.email, f.password, f.confirm);
+              setEmail(f.email);
+            }).then((ok) => ok && go("signup-otp"))
+          }
+          onLogin={() => go("email")}
+        />
+      )}
+      {view === "signup-otp" && (
+        <OtpStep
+          {...shared}
+          text={<>We sent a 6-digit code to your email. Enter it to create your account. Check spam if it isn't in your inbox.</>}
+          onVerify={(otp) => run(async () => done(await verifySignup(email, otp)))}
+          onResend={() => run(() => auth.resendSignupOtp(email))}
+          cta="Verify and create account"
+        />
+      )}
+
+      {view === "forgot" && (
+        <ForgotStep
+          {...shared}
+          initialEmail={email}
+          onSubmit={(e) =>
+            run(async () => {
+              await auth.forgotPassword(e);
+              setEmail(e);
+            }).then((ok) => ok && go("forgot-otp"))
+          }
+          onLogin={() => go("email")}
+        />
+      )}
+      {view === "forgot-otp" && (
+        <OtpStep
+          {...shared}
+          text={<>If an account exists for this email, we sent a 6-digit reset code to it.</>}
+          onVerify={(otp) =>
+            run(async () => {
+              const r = await auth.verifyResetOtp(email, otp);
+              setResetToken(r.resetToken);
+            }).then((ok) => ok && go("forgot-new"))
+          }
+          onResend={() => run(() => auth.forgotPassword(email))}
+          cta="Continue"
+        />
+      )}
+      {view === "forgot-new" && (
+        <NewPasswordStep
+          {...shared}
+          fieldErrors={fieldErrors}
+          onSubmit={(p, c) =>
+            run(async () => {
+              await auth.resetPassword(resetToken, p, c);
+              // Every session was revoked, this one included: sign out here too.
+              if (hasSession()) await logout();
+            }).then((ok) => ok && go("forgot-done"))
+          }
+          onRestart={() => go("forgot")}
+        />
+      )}
+      {view === "forgot-done" && (
+        <div className="au-success">
+          <span className="au-success-ic">
+            <ShieldCheck className="h-6 w-6" />
+          </span>
+          <p>Your password was updated and every other session was signed out. We've emailed you a confirmation.</p>
+          <button type="button" className="au-btn" onClick={() => go("password")}>
+            Sign in now
           </button>
         </div>
       )}
-      <form onSubmit={submit}>
-        {how === "email" ? (
-          <>
-            <label className="l" style={{ marginTop: 0 }} htmlFor="si-email">Email</label>
-            <input id="si-email" className="inp" type="email" value={f.email} onChange={set("email")} required autoComplete="email" />
-          </>
-        ) : (
-          <>
-            <label className="l" style={{ marginTop: 0 }}>College</label>
-            {colleges && colleges.length ? (
-              <Select
-                value={f.college}
-                onChange={(v) => setF({ ...f, college: v })}
-                placeholder="Choose your college"
-                options={colleges.map((c) => ({ value: c.code, label: `${c.name}${c.city ? `, ${c.city}` : ""}` }))}
-              />
-            ) : (
-              <input className="inp" value={f.college} onChange={set("college")} required placeholder={colleges ? "College code, e.g. MNNIT" : "Loading colleges…"} />
-            )}
-            <label className="l" htmlFor="si-reg">Registration / roll number</label>
-            <input id="si-reg" className="inp" value={f.regNo} onChange={set("regNo")} required autoComplete="username" />
-          </>
-        )}
-        <label className="l" htmlFor="si-pass">Password</label>
-        <input id="si-pass" className="inp" type="password" value={f.password} onChange={set("password")} required autoComplete="current-password" />
-        {how === "college" && <p className="note" style={{ fontSize: 13, marginTop: 6 }}>First time? Use the temporary password your college or Anobyt shared with you. You'll set your own right after.</p>}
-        {err && <p className="note bad">{err}</p>}
-        <button className="btn" style={{ marginTop: 18, width: "100%" }} disabled={busy || (how === "college" && !f.college)}>
-          {busy ? "Signing in…" : "Sign in"}
+    </div>
+  );
+}
+
+// ---- Steps ----
+
+function EmailStep({ email, busy, err, onEmail, onSignup, next }) {
+  const [v, setV] = useState(email || "");
+  return (
+    <>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onEmail(v.trim().toLowerCase());
+        }}
+      >
+        <Field label="Email address" id="au-email">
+          <input id="au-email" className="au-inp" type="email" value={v} onChange={(e) => setV(e.target.value)} required autoComplete="email" autoFocus placeholder="you@college.edu" />
+        </Field>
+        <ErrorNote err={err} />
+        <button className="au-btn" disabled={busy}>
+          Continue
         </button>
       </form>
-      {onMode && (
-        <div className="row" style={{ justifyContent: "space-between", marginTop: 14, fontSize: 14 }}>
-          <button type="button" className="linkish" onClick={() => onMode("forgot")}>
+      <Divider />
+      <SocialButtons next={next} />
+      <p className="au-foot">
+        Don't have an account?{" "}
+        <button type="button" className="au-link" onClick={onSignup}>
+          Sign up
+        </button>
+      </p>
+    </>
+  );
+}
+
+function MethodStep({ busy, err, onPassword, onOtp }) {
+  return (
+    <div className="au-methods">
+      <button type="button" className="au-method" onClick={onPassword} disabled={busy}>
+        <span className="au-method-ic">
+          <KeyRound className="h-5 w-5" />
+        </span>
+        <span>
+          <b>Continue with password</b>
+          <small>Use the password you set for Anobyt.</small>
+        </span>
+      </button>
+      <button type="button" className="au-method" onClick={onOtp} disabled={busy}>
+        <span className="au-method-ic">{busy ? <Loader2 className="h-5 w-5 au-spin" /> : <MailCheck className="h-5 w-5" />}</span>
+        <span>
+          <b>Login with email OTP</b>
+          <small>We'll email you a 6-digit code. No password needed.</small>
+        </span>
+      </button>
+      <ErrorNote err={err} />
+    </div>
+  );
+}
+
+function PasswordStep({ busy, err, onSubmit, onForgot, onOtp }) {
+  const [p, setP] = useState("");
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(p);
+      }}
+    >
+      <Field
+        label="Password"
+        id="au-pass"
+        extra={
+          <button type="button" className="au-link" onClick={onForgot}>
             Forgot password?
           </button>
-          {!adminOnly && (
-            <button type="button" className="linkish" onClick={() => onMode("signup")}>
-              New here? Create an account
-            </button>
-          )}
-        </div>
-      )}
-      {!adminOnly && GOOGLE_CLIENT_ID && <GoogleButton onDone={onDone} onError={setErr} />}
-    </div>
-  );
-}
-
-export function SignUpForm({ onDone, onMode }) {
-  const [f, setF] = useState({ name: "", email: "", password: "", phone: "" });
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState("");
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-
-  async function submit(e) {
-    e.preventDefault();
-    setErr("");
-    setBusy(true);
-    try {
-      const d = await signup({ name: f.name.trim(), email: f.email.trim(), password: f.password, phone: f.phone.trim() || undefined });
-      if (d.token) onDone?.(d);
-      else setPending(f.email.trim());
-    } catch (x) {
-      setErr(x.message);
-    }
-    setBusy(false);
-  }
-
-  if (pending)
-    return (
-      <div className="panel">
-        <h3 style={{ fontSize: 20 }}>Check your inbox</h3>
-        <p className="note">
-          We sent a confirmation link to <b>{pending}</b>. Open it to activate your account, then sign in.
-        </p>
-        <button type="button" className="btn" style={{ marginTop: 14 }} onClick={() => onMode?.("login")}>
-          Back to sign in
-        </button>
-      </div>
-    );
-
-  return (
-    <div className="panel">
-      <form onSubmit={submit}>
-        <label className="l" style={{ marginTop: 0 }} htmlFor="su-name">Full name</label>
-        <input id="su-name" className="inp" value={f.name} onChange={set("name")} required maxLength={100} autoComplete="name" />
-        <label className="l" htmlFor="su-email">Email</label>
-        <input id="su-email" className="inp" type="email" value={f.email} onChange={set("email")} required autoComplete="email" />
-        <div className="two">
-          <div>
-            <label className="l" htmlFor="su-pass">Password</label>
-            <input id="su-pass" className="inp" type="password" value={f.password} onChange={set("password")} required minLength={8} maxLength={100} autoComplete="new-password" />
-          </div>
-          <div>
-            <label className="l" htmlFor="su-phone">Phone (optional)</label>
-            <input id="su-phone" className="inp" type="tel" value={f.phone} onChange={set("phone")} maxLength={20} placeholder="70xxxxxxxx" autoComplete="tel" />
-          </div>
-        </div>
-        <p className="note" style={{ fontSize: 13, marginTop: 6 }}>At least 8 characters. We'll email you a link to confirm your address.</p>
-        {err && <p className="note bad">{err}</p>}
-        <button className="btn" style={{ marginTop: 16, width: "100%" }} disabled={busy}>
-          {busy ? "Creating…" : "Create account"}
-        </button>
-      </form>
-      {onMode && (
-        <p className="note" style={{ fontSize: 14 }}>
-          Already have an account?{" "}
-          <button type="button" className="linkish" onClick={() => onMode("login")}>
-            Sign in
+        }
+      >
+        <PasswordInput id="au-pass" value={p} onChange={setP} autoComplete="current-password" autoFocus />
+      </Field>
+      <ErrorNote err={err} />
+      {err && /incorrect email or password/i.test(err) && (
+        <p className="au-hint">
+          Signed up with Google or GitHub? You may not have a password yet.{" "}
+          <button type="button" className="au-link" onClick={onOtp}>
+            Use an email code
+          </button>{" "}
+          or{" "}
+          <button type="button" className="au-link" onClick={onForgot}>
+            set a password
           </button>
+          .
         </p>
       )}
-      {GOOGLE_CLIENT_ID && <GoogleButton onDone={onDone} onError={setErr} />}
-    </div>
-  );
-}
-
-export function ForgotForm({ onMode }) {
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e) {
-    e.preventDefault();
-    setErr("");
-    setBusy(true);
-    try {
-      await authApi.forgotPassword(email.trim());
-      setSent(true);
-    } catch (x) {
-      setErr(x.message);
-    }
-    setBusy(false);
-  }
-
-  return (
-    <div className="panel">
-      {sent ? (
-        <p className="note ok" style={{ marginTop: 0 }}>
-          If an account exists for {email}, a reset link is on its way. It works once, so use the latest email if you asked more than once.
-        </p>
-      ) : (
-        <form onSubmit={submit}>
-          <label className="l" style={{ marginTop: 0 }} htmlFor="fp-email">Account email</label>
-          <input id="fp-email" className="inp" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-          {err && <p className="note bad">{err}</p>}
-          <button className="btn" style={{ marginTop: 16, width: "100%" }} disabled={busy}>
-            {busy ? "Sending…" : "Email me a reset link"}
-          </button>
-          <p className="note" style={{ fontSize: 13 }}>Signed in with a college ID and no email on file? Ask your college coordinator to reset your password.</p>
-        </form>
-      )}
-      {onMode && (
-        <button type="button" className="linkish" style={{ marginTop: 12 }} onClick={() => onMode("login")}>
-          Back to sign in
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** Set a new password. `forced` when the account still has a temporary one. */
-export function ChangePasswordForm({ forced = false, onDone }) {
-  const [f, setF] = useState({ current: "", next: "", again: "" });
-  const [err, setErr] = useState("");
-  const [ok, setOk] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-
-  async function submit(e) {
-    e.preventDefault();
-    setErr("");
-    setOk(false);
-    if (f.next !== f.again) return setErr("The new passwords don't match.");
-    if (f.next === f.current) return setErr("Choose a password different from the current one.");
-    setBusy(true);
-    try {
-      await changePassword(f.current, f.next);
-      setF({ current: "", next: "", again: "" });
-      setOk(true);
-      onDone?.();
-    } catch (x) {
-      setErr(x.message);
-    }
-    setBusy(false);
-  }
-
-  return (
-    <form onSubmit={submit}>
-      <label className="l" style={{ marginTop: 0 }} htmlFor="cp-cur">{forced ? "Temporary password" : "Current password"}</label>
-      <input id="cp-cur" className="inp" type="password" value={f.current} onChange={set("current")} required autoComplete="current-password" />
-      <div className="two">
-        <div>
-          <label className="l" htmlFor="cp-new">New password</label>
-          <input id="cp-new" className="inp" type="password" value={f.next} onChange={set("next")} required minLength={8} maxLength={100} autoComplete="new-password" />
-        </div>
-        <div>
-          <label className="l" htmlFor="cp-again">Repeat new password</label>
-          <input id="cp-again" className="inp" type="password" value={f.again} onChange={set("again")} required minLength={8} autoComplete="new-password" />
-        </div>
-      </div>
-      {err && <p className="note bad">{err}</p>}
-      {ok && !forced && <p className="note ok">Password changed. Other devices have been signed out.</p>}
-      <button className="btn" style={{ marginTop: 16 }} disabled={busy}>
-        <KeyRound className="h-4 w-4" /> {busy ? "Saving…" : forced ? "Set my password" : "Change password"}
+      <button className="au-btn" disabled={busy || !p}>
+        {busy ? <Loader2 className="h-4 w-4 au-spin" /> : null} {busy ? "Signing in…" : "Sign in"}
       </button>
     </form>
   );
 }
 
-// ---- Google Identity Services ----
+function OtpStep({ busy, err, text, onVerify, onResend, cta }) {
+  const [otp, setOtp] = useState("");
+  const [wait, setWait] = useCooldown(60);
+  const [sent, setSent] = useState(false);
+  const submitted = useRef("");
 
-let gisLoading = null;
-function loadGis() {
-  if (window.google?.accounts?.id) return Promise.resolve();
-  gisLoading ||= new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.async = true;
-    s.onload = resolve;
-    s.onerror = () => ((gisLoading = null), reject(new Error("Could not load Google sign-in.")));
-    document.head.appendChild(s);
-  });
-  return gisLoading;
-}
-
-function GoogleButton({ onDone, onError }) {
-  const box = useRef(null);
-  const cb = useRef({ onDone, onError });
-  useEffect(() => {
-    cb.current = { onDone, onError };
-  }, [onDone, onError]);
-
-  useEffect(() => {
-    let on = true;
-    loadGis().then(
-      () => {
-        if (!on || !box.current) return;
-        window.google.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: (r) =>
-            loginWithGoogle(r.credential).then(
-              (d) => cb.current.onDone?.(d),
-              (e) => cb.current.onError?.(e.message),
-            ),
-        });
-        window.google.accounts.id.renderButton(box.current, { theme: "outline", size: "large", text: "continue_with", shape: "pill", width: 300 });
-      },
-      (e) => on && cb.current.onError?.(e.message),
-    );
-    return () => {
-      on = false;
-    };
-  }, []);
+  const verify = (code) => {
+    if (!OTP_RE.test(code) || busy || submitted.current === code) return;
+    submitted.current = code;
+    onVerify(code).then((ok) => {
+      if (!ok) submitted.current = "";
+    });
+  };
 
   return (
-    <div style={{ marginTop: 18, borderTop: "1px solid var(--color-border)", paddingTop: 18, display: "grid", placeItems: "center", gap: 8 }}>
-      <span className="note" style={{ margin: 0, fontSize: 13 }}>or</span>
-      <div ref={box} />
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submitted.current = "";
+        verify(otp);
+      }}
+    >
+      <p className="au-text">{text}</p>
+      <OtpInput value={otp} onChange={setOtp} onComplete={verify} disabled={busy} />
+      <ErrorNote err={err} />
+      {sent && !err && <p className="au-ok">A new code is on its way. The previous one no longer works.</p>}
+      <button className="au-btn" disabled={busy || !OTP_RE.test(otp)}>
+        {busy ? <Loader2 className="h-4 w-4 au-spin" /> : null} {busy ? "Checking…" : cta}
+      </button>
+      <p className="au-foot">
+        Didn't get it?{" "}
+        <button
+          type="button"
+          className="au-link"
+          disabled={wait > 0 || busy}
+          onClick={async () => {
+            setSent(false);
+            const ok = await onResend();
+            if (ok) {
+              setOtp("");
+              setSent(true);
+              submitted.current = "";
+            }
+            setWait(60);
+          }}
+        >
+          {wait > 0 ? `Resend code in ${wait}s` : "Resend code"}
+        </button>
+      </p>
+    </form>
+  );
+}
+
+function SignupStep({ busy, err, fieldErrors, onSubmit, onLogin, next }) {
+  const [f, setF] = useState({ name: "", email: "", password: "", confirm: "" });
+  const set = (k) => (v) => setF({ ...f, [k]: typeof v === "string" ? v : v.target.value });
+  const ok = f.name.trim() && f.email && passwordOk(f.password) && f.password === f.confirm;
+  return (
+    <>
+      <SocialButtons next={next} label="Sign up" />
+      <Divider text="or sign up with email" />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit({ name: f.name.trim(), email: f.email.trim().toLowerCase(), password: f.password, confirm: f.confirm });
+        }}
+      >
+        <Field label="Full name" id="au-name" error={fieldErrors.name}>
+          <input id="au-name" className="au-inp" value={f.name} onChange={set("name")} required maxLength={100} autoComplete="name" autoFocus placeholder="Your name" />
+        </Field>
+        <Field label="Email address" id="au-semail" error={fieldErrors.email}>
+          <input id="au-semail" className="au-inp" type="email" value={f.email} onChange={set("email")} required autoComplete="email" placeholder="you@college.edu" />
+        </Field>
+        <Field label="Password" id="au-spass" error={fieldErrors.password}>
+          <PasswordInput id="au-spass" value={f.password} onChange={set("password")} autoComplete="new-password" />
+        </Field>
+        <Field label="Confirm password" id="au-sconf" error={fieldErrors.passwordConfirmed || fieldErrors.confirmPassword}>
+          <PasswordInput id="au-sconf" value={f.confirm} onChange={set("confirm")} autoComplete="new-password" />
+        </Field>
+        <PasswordRules password={f.password} confirm={f.confirm} />
+        <ErrorNote err={err} />
+        <button className="au-btn" disabled={busy || !ok}>
+          {busy ? <Loader2 className="h-4 w-4 au-spin" /> : null} {busy ? "Sending code…" : "Create account"}
+        </button>
+      </form>
+      <p className="au-foot">
+        Already have an account?{" "}
+        <button type="button" className="au-link" onClick={onLogin}>
+          Sign in
+        </button>
+      </p>
+    </>
+  );
+}
+
+function ForgotStep({ busy, err, initialEmail, onSubmit, onLogin }) {
+  const [v, setV] = useState(initialEmail || "");
+  return (
+    <>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit(v.trim().toLowerCase());
+        }}
+      >
+        <Field label="Account email" id="au-femail">
+          <input id="au-femail" className="au-inp" type="email" value={v} onChange={(e) => setV(e.target.value)} required autoComplete="email" autoFocus placeholder="you@college.edu" />
+        </Field>
+        <p className="au-hint">Signed up with Google or GitHub? Use this to add a password to your account.</p>
+        <ErrorNote err={err} />
+        <button className="au-btn" disabled={busy}>
+          {busy ? <Loader2 className="h-4 w-4 au-spin" /> : null} {busy ? "Sending…" : "Send reset code"}
+        </button>
+      </form>
+      <p className="au-foot">
+        Remembered it?{" "}
+        <button type="button" className="au-link" onClick={onLogin}>
+          Back to sign in
+        </button>
+      </p>
+    </>
+  );
+}
+
+function NewPasswordStep({ busy, err, fieldErrors, onSubmit, onRestart }) {
+  const [p, setP] = useState("");
+  const [c, setC] = useState("");
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(p, c);
+      }}
+    >
+      <Field label="New password" id="au-np" error={fieldErrors.newPassword}>
+        <PasswordInput id="au-np" value={p} onChange={setP} autoComplete="new-password" autoFocus />
+      </Field>
+      <Field label="Confirm new password" id="au-nc" error={fieldErrors.passwordConfirmed || fieldErrors.confirmPassword}>
+        <PasswordInput id="au-nc" value={c} onChange={setC} autoComplete="new-password" />
+      </Field>
+      <PasswordRules password={p} confirm={c} />
+      <ErrorNote err={err} />
+      {err && /expired/i.test(err) && (
+        <p className="au-hint">
+          <button type="button" className="au-link" onClick={onRestart}>
+            Start again
+          </button>
+        </p>
+      )}
+      <button className="au-btn" disabled={busy || !passwordOk(p) || p !== c}>
+        {busy ? <Loader2 className="h-4 w-4 au-spin" /> : null} {busy ? "Saving…" : "Save new password"}
+      </button>
+    </form>
+  );
+}
+
+// ---- Pieces ----
+
+function Field({ label, id, error, extra, children }) {
+  return (
+    <div className="au-field">
+      <div className="au-label-row">
+        <label htmlFor={id}>{label}</label>
+        {extra}
+      </div>
+      {children}
+      {error && <p className="au-field-err">{error}</p>}
     </div>
   );
 }
 
-/** Shown instead of every page while the account still has a temporary password. */
-export function PasswordGate({ user }) {
+function PasswordInput({ id, value, onChange, autoComplete, autoFocus }) {
+  const [show, setShow] = useState(false);
   return (
-    <Page narrow={560}>
-      <Head eyebrow="One more step" title={`Welcome, ${user.name.split(" ")[0]}`}>
-        Your account was set up with a temporary password. Choose your own to continue.
-      </Head>
-      <div className="panel">
-        <ChangePasswordForm forced />
-      </div>
-    </Page>
+    <div className="au-pass">
+      <input
+        id={id}
+        className="au-inp"
+        type={show ? "text" : "password"}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+        maxLength={128}
+        autoComplete={autoComplete}
+        autoFocus={autoFocus}
+        placeholder="••••••••"
+      />
+      <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
   );
 }
+
+function PasswordRules({ password, confirm }) {
+  if (!password) return null;
+  const rules = [...PASSWORD_RULES, ["Both passwords match", () => !!confirm && password === confirm]];
+  return (
+    <ul className="au-rules">
+      {rules.map(([t, test]) => {
+        const ok = test(password);
+        return (
+          <li key={t} className={ok ? "ok" : ""}>
+            <Check className="h-3.5 w-3.5" /> {t}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const OTP_RE = /^\d{6}$/;
+
+/** Six single-digit boxes; pasting a full code fills all of them. */
+export function OtpInput({ value, onChange, onComplete, disabled }) {
+  const refs = useRef([]);
+  // `value` keeps each box in its position: a blank box is a space ("12 4" = boxes 1, 2 and 4).
+  const digits = Array.from({ length: 6 }, (_, i) => (value[i] && value[i] !== " " ? value[i] : ""));
+
+  useEffect(() => {
+    refs.current[0]?.focus();
+  }, []);
+
+  const setAt = (i, d) => {
+    const arr = digits.slice();
+    arr[i] = d;
+    const v = arr.map((x) => x || " ").join("").trimEnd();
+    onChange(v);
+    if (OTP_RE.test(v)) onComplete?.(v);
+  };
+
+  return (
+    <div className="au-otp" onPaste={(e) => {
+      const t = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+      if (!t) return;
+      e.preventDefault();
+      onChange(t);
+      refs.current[Math.min(t.length, 5)]?.focus();
+      if (t.length === 6) onComplete?.(t);
+    }}>
+      {digits.map((d, i) => (
+        <input
+          key={i}
+          ref={(el) => (refs.current[i] = el)}
+          value={d}
+          inputMode="numeric"
+          autoComplete={i === 0 ? "one-time-code" : "off"}
+          maxLength={1}
+          disabled={disabled}
+          aria-label={`Digit ${i + 1}`}
+          onChange={(e) => {
+            const c = e.target.value.replace(/\D/g, "").slice(-1);
+            if (!c) return;
+            setAt(i, c);
+            refs.current[i + 1]?.focus();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace") {
+              e.preventDefault();
+              if (d) setAt(i, "");
+              else if (i > 0) {
+                setAt(i - 1, "");
+                refs.current[i - 1]?.focus();
+              }
+            } else if (e.key === "ArrowLeft" && i > 0) refs.current[i - 1]?.focus();
+            else if (e.key === "ArrowRight" && i < 5) refs.current[i + 1]?.focus();
+          }}
+          onFocus={(e) => e.target.select()}
+        />
+      ))}
+    </div>
+  );
+}
+
+function useCooldown(initial) {
+  const [left, setLeft] = useState(initial);
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+  return [left, setLeft];
+}
+
+function Divider({ text = "or" }) {
+  return (
+    <div className="au-divider">
+      <span>{text}</span>
+    </div>
+  );
+}
+
+function ErrorNote({ err }) {
+  return err ? (
+    <p className="au-err" role="alert">
+      {err}
+    </p>
+  ) : null;
+}
+
+/** "Continue with Google / GitHub": full-page redirects to the auth service. */
+export function SocialButtons({ next, label = "Continue" }) {
+  const start = (provider) => {
+    rememberNext(next);
+    window.location.href = auth.oauthUrl(provider);
+  };
+  return (
+    <div className="au-social">
+      <button type="button" className="au-sbtn" onClick={() => start("google")}>
+        <GoogleIcon /> {label} with Google
+      </button>
+      <button type="button" className="au-sbtn" onClick={() => start("github")}>
+        <GitHubIcon /> {label} with GitHub
+      </button>
+    </div>
+  );
+}
+
+const GoogleIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
+);
+
+const GitHubIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5z" />
+  </svg>
+);
 
 /** Small "sign in to continue" card used inside pages. */
 export function SignInPrompt({ next, text = "Sign in to continue." }) {

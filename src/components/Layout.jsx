@@ -7,8 +7,6 @@ import InterviewPopup from "./InterviewPopup";
 import PromoPopup from "./codevita/PromoPopup";
 import StudyBackground from "./StudyBackground";
 import { useReveal } from "../lib/useReveal";
-import { useAccount } from "../lib/account";
-import { PasswordGate } from "./AuthForms";
 import ErrorBoundary from "./ErrorBoundary";
 import { isGovHost } from "../lib/govExams";
 
@@ -25,9 +23,6 @@ export default function Layout() {
   // placement-seeking students, so the placement promos stay off them.
   const forSchools = pathname === "/junior" || pathname === "/government-exams" || (isGovHost() && pathname === "/");
   useReveal(pathname);
-  const { user } = useAccount();
-  // Accounts created with a temporary password must choose their own before anything else.
-  const mustChange = user?.mustChangePassword && pathname !== "/reset-password";
 
   return (
     <div className="min-h-screen flex flex-col text-(--color-fg)">
@@ -35,7 +30,7 @@ export default function Layout() {
 
       <Navbar />
       <main className="flex-1">
-        <ErrorBoundary key={pathname}>{mustChange ? <PasswordGate user={user} /> : <Outlet />}</ErrorBoundary>
+        <ErrorBoundary key={pathname}><Outlet /></ErrorBoundary>
       </main>
       <Footer />
       {showFloaters && !forSchools && <PlacementAssist />}

@@ -1,8 +1,7 @@
-import { lazy, Suspense, useState } from "react";
-import { Link } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { Link, Navigate } from "react-router-dom";
 import { LayoutDashboard, LogOut, UserRound } from "lucide-react";
 import { Head, Page } from "../components/ui";
-import { ForgotForm, SignInForm } from "../components/AuthForms";
 import { logout, useAccount } from "../lib/account";
 import { ROLE_LABELS, isAdminRole } from "../lib/dataService";
 import { usePageSEO } from "../lib/seo";
@@ -16,22 +15,8 @@ const TrainerInterviews = lazy(() => import("./admin/ds/TrainerInterviews"));
 export default function Trainer() {
   usePageSEO({ title: "Trainer dashboard", description: "Sign in as an Anobyt trainer to run your mock interviews.", path: "/trainer", noindex: true });
   const { user, loaded } = useAccount();
-  const [forgot, setForgot] = useState(false);
-
   if (!loaded) return <Page narrow={480}><p className="note">Loading…</p></Page>;
-
-  if (!user)
-    return (
-      <Page narrow={460}>
-        <Head title="Trainer sign-in">Sign in to see the interviews assigned to you, fill score cards and publish them to students.</Head>
-        {forgot ? <ForgotForm onMode={() => setForgot(false)} /> : <SignInForm adminOnly onMode={() => setForgot(true)} />}
-        <p className="note" style={{ fontSize: 13, textAlign: "center", marginTop: 18 }}>
-          New trainer? Your account is created by the Anobyt team. Ask them for your login.
-          <br />
-          Student? <Link className="linkish" to="/login">Sign in here</Link>
-        </p>
-      </Page>
-    );
+  if (!user) return <Navigate to="/login?next=/trainer" replace />;
 
   if (!isAdminRole(user))
     return (

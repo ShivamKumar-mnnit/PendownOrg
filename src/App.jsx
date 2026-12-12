@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 import ScrollToTop from "./components/ScrollToTop";
 import ErrorBoundary from "./components/ErrorBoundary";
+import RequireAuth from "./components/RequireAuth";
 import { Head, Page } from "./components/ui";
 import { usePageSEO } from "./lib/seo";
 import Home from "./pages/Home";
@@ -51,8 +52,7 @@ const CodevitaArena = lazy(() => import("./pages/codevita/Arena"));
 const CodevitaReport = lazy(() => import("./pages/codevita/Report"));
 const CodevitaLesson = lazy(() => import("./pages/codevita/LessonPage"));
 const CodevitaMock = lazy(() => import("./pages/codevita/MockPage"));
-const VerifyEmail = lazy(() => import("./pages/Login").then((m) => ({ default: m.VerifyEmail })));
-const ResetPassword = lazy(() => import("./pages/Login").then((m) => ({ default: m.ResetPassword })));
+const AuthCallback = lazy(() => import("./pages/Login").then((m) => ({ default: m.AuthCallback })));
 
 const lazyPage = (el) => <Suspense fallback={<Page narrow={620}><p className="note">Loading…</p></Page>}>{el}</Suspense>;
 
@@ -87,10 +87,10 @@ export default function App() {
           <Route path="/courses" element={lazyPage(<Courses />)} />
           <Route path="/courses/:id" element={lazyPage(<CourseDetail />)} />
           <Route path="/courses/:id/learn/:lessonId" element={lazyPage(<Lesson />)} />
-          <Route path="/account" element={lazyPage(<Account />)} />
-          <Route path="/login" element={lazyPage(<Login />)} />
-          <Route path="/verify-email" element={lazyPage(<VerifyEmail />)} />
-          <Route path="/reset-password" element={lazyPage(<ResetPassword />)} />
+          <Route path="/account" element={<RequireAuth>{lazyPage(<Account />)}</RequireAuth>} />
+          {/* Links from emails of the old sign-in system. */}
+          <Route path="/verify-email" element={<Navigate to="/login" replace />} />
+          <Route path="/reset-password" element={<Navigate to="/forgot-password" replace />} />
           <Route path="/exam/:testId" element={lazyPage(<Exam />)} />
           <Route path="/t/:slug" element={lazyPage(<Exam />)} />
           <Route path="/results/:attemptId" element={lazyPage(<ExamResult />)} />
@@ -112,7 +112,7 @@ export default function App() {
           <Route path="/problems/:bookId" element={lazyPage(<Problems />)} />
           <Route path="/problems/year/:year" element={lazyPage(<YearPractice />)} />
           <Route path="/problem/:id" element={lazyPage(<Problem />)} />
-          <Route path="/dashboard" element={lazyPage(<Dashboard />)} />
+          <Route path="/dashboard" element={<RequireAuth>{lazyPage(<Dashboard />)}</RequireAuth>} />
           <Route path="/trainer" element={lazyPage(<Trainer />)} />
           <Route path="/code-room/:id" element={lazyPage(<CodeRoom />)} />
           <Route path="/interview-report/:id" element={lazyPage(<InterviewReport />)} />
@@ -128,6 +128,11 @@ export default function App() {
           <Route path="/courses/tcs-codevita/mock/:id" element={lazyPage(<CodevitaMock />)} />
           <Route path="*" element={<NotFound />} />
         </Route>
+        {/* Sign-in pages have their own split-screen layout, without the site header and footer. */}
+        <Route path="/login" element={lazyPage(<Login />)} />
+        <Route path="/signup" element={lazyPage(<Login mode="signup" />)} />
+        <Route path="/forgot-password" element={lazyPage(<Login mode="forgot" />)} />
+        <Route path="/auth/callback" element={lazyPage(<AuthCallback />)} />
         {/* The coding round fills the screen, without the site header and footer. */}
         <Route path="/courses/tcs-codevita/solve/:id" element={<ErrorBoundary>{lazyPage(<CodevitaArena />)}</ErrorBoundary>} />
       </Routes>

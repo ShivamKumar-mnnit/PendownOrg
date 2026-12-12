@@ -1,139 +1,213 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Head, Page } from "../components/ui";
-import { ForgotForm, SignInForm, SignUpForm } from "../components/AuthForms";
-import { authApi, homeFor } from "../lib/dataService";
-import { resetPassword, useAccount } from "../lib/account";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { AlertCircle, BadgeCheck, ClipboardCheck, GraduationCap, Landmark, Loader2, School, Users, Video } from "lucide-react";
+import ThemeToggle from "../components/ThemeToggle";
+import { AuthFlow, takeNext } from "../components/AuthForms";
+import { exchangeOAuthCode, refreshAccount, useAccount } from "../lib/account";
+import { homeFor } from "../lib/dataService";
 import { usePageSEO } from "../lib/seo";
+import "./auth.css";
 
-const TITLES = {
-  login: ["Sign in", "Your tests, interviews, scorecard and courses in one place."],
-  signup: ["Create your account", "Free to create. Your progress, results and purchases stay with your account."],
-  forgot: ["Reset your password", "We'll email you a link to choose a new one."],
-};
+/** A same-site path from ?next= (never another origin). */
+const safeNext = (n) => (n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/login") ? n : null);
 
-/** Where to land after signing in: ?next=, else the admin panel or the dashboard. */
-function landing(params, user) {
-  const next = params.get("next");
-  if (next && next.startsWith("/") && !next.startsWith("//")) return next;
-  return homeFor(user);
-}
-
-export default function Login() {
-  usePageSEO({ title: "Sign in", description: "Sign in to Anobyt to take tests, see your interviews and scorecard.", path: "/login", noindex: true });
+/** /login, /signup and /forgot-password: one page, the flow switches between them. */
+export default function Login({ mode }) {
   const [params] = useSearchParams();
+  const initial = mode || (["signup", "forgot"].includes(params.get("mode")) ? params.get("mode") : "login");
+  usePageSEO({
+    title: initial === "signup" ? "Create your account" : initial === "forgot" ? "Reset your password" : "Sign in",
+    description: "Sign in to Anobyt to take tests, see your interviews and scorecard.",
+    path: initial === "signup" ? "/signup" : "/login",
+    noindex: true,
+  });
   const nav = useNavigate();
   const { user, loaded } = useAccount();
-  const [mode, setMode] = useState(TITLES[params.get("mode")] ? params.get("mode") : "login");
+  const next = safeNext(params.get("next"));
 
-  useEffect(() => {
-    if (loaded && user && !user.mustChangePassword) nav(landing(params, user), { replace: true });
-  }, [loaded, user, nav, params]);
+  // Already signed in: straight to their dashboard (or where they were going). Resetting a
+  // password stays open to them, since it's also how they set or change one.
+  if (loaded && user && initial !== "forgot") return <Navigate to={next || homeFor(user)} replace />;
 
-  if (!loaded) return <Page narrow={480}><p className="note">Loading…</p></Page>;
-  // Signed in with a temporary password: the PasswordGate in Layout takes over.
-  if (user) return null;
-
-  const [title, lead] = TITLES[mode];
   return (
-    <Page narrow={480}>
-      <Head title={title}>{lead}</Head>
-      {mode === "login" && <SignInForm onMode={setMode} />}
-      {mode === "signup" && <SignUpForm onMode={setMode} />}
-      {mode === "forgot" && <ForgotForm onMode={setMode} />}
-      <p className="note" style={{ fontSize: 13, textAlign: "center", marginTop: 18 }}>
-        Trainer? <Link className="linkish" to="/trainer">Trainer sign-in</Link> · College coordinator? <Link className="linkish" to="/colleges">Onboard your batch</Link>
-      </p>
-    </Page>
+    <AuthShell>
+      {!loaded ? (
+        <Spinner text="Loading…" />
+      ) : (
+        <AuthFlow initial={initial} next={next} onSignedIn={(u) => nav(next || homeFor(u), { replace: true })} />
+      )}
+    </AuthShell>
   );
 }
 
-/** /verify-email?token=… from the confirmation email. */
-export function VerifyEmail() {
-  usePageSEO({ title: "Confirm your email", description: "Confirm your Anobyt email address.", path: "/verify-email", noindex: true });
-  const [params] = useSearchParams();
-  const token = params.get("token") || "";
-  const [state, setState] = useState(token ? "busy" : "missing");
-  const [msg, setMsg] = useState("");
-  const { user } = useAccount();
+// ---- Google / GitHub return page ----
 
-  useEffect(() => {
-    if (!token) return;
-    authApi.verifyEmail(token).then(
-      (d) => (setState("ok"), setMsg(d?.message || "Your email is confirmed.")),
-      (e) => (setState("bad"), setMsg(e.message)),
-    );
-  }, [token]);
+const OAUTH_ERRORS = {
+  account_exists_link_required:
+    "An account with this email already exists. Sign in with your password or an email code, then connect Google or GitHub from your account page.",
+  access_denied: "Sign-in was cancelled.",
+  email_not_verified: "Your email isn't verified with this provider. For GitHub, verify it at github.com/settings/emails and try again.",
+  identity_already_linked: "This Google or GitHub account is already connected to another Anobyt user.",
+  provider_already_linked: "You already have a different account of this provider connected.",
+  invalid_state: "The sign-in link expired. Please try again.",
+  account_disabled: "This account is disabled. Contact support.",
+};
 
-  return (
-    <Page narrow={520}>
-      <Head title="Confirm your email" />
-      <div className="panel">
-        {state === "busy" && <p className="note" style={{ marginTop: 0 }}>Checking your link…</p>}
-        {state === "missing" && <p className="note bad" style={{ marginTop: 0 }}>This link is missing its token. Open the link from the email again.</p>}
-        {state === "ok" && <p className="note ok" style={{ marginTop: 0 }}>{msg}</p>}
-        {state === "bad" && (
-          <p className="note bad" style={{ marginTop: 0 }}>
-            {msg} {user ? "You can send a fresh link from your account page." : "Sign in to send a fresh link."}
-          </p>
-        )}
-        <Link className="btn" to={user ? "/account" : "/login"} style={{ marginTop: 14 }}>
-          {user ? "Go to your account" : "Sign in"}
-        </Link>
-      </div>
-    </Page>
-  );
-}
-
-/** /reset-password?token=… from the reset email. Signs the user in when done. */
-export function ResetPassword() {
-  usePageSEO({ title: "Choose a new password", description: "Reset your Anobyt password.", path: "/reset-password", noindex: true });
-  const [params] = useSearchParams();
+/** /auth/callback: the auth service sends the browser here after Google / GitHub. */
+export function AuthCallback() {
+  usePageSEO({ title: "Signing you in", description: "Finishing sign-in.", path: "/auth/callback", noindex: true });
   const nav = useNavigate();
-  const token = params.get("token") || "";
-  const [f, setF] = useState({ next: "", again: "" });
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
+  const ran = useRef(false); // StrictMode runs effects twice; the code works only once
+  const [error, setError] = useState("");
 
-  async function submit(e) {
-    e.preventDefault();
-    setErr("");
-    if (f.next !== f.again) return setErr("The passwords don't match.");
-    setBusy(true);
-    try {
-      const d = await resetPassword(token, f.next);
-      nav(homeFor(d.user), { replace: true });
-    } catch (x) {
-      setErr(x.message);
-      setBusy(false);
+  useEffect(() => {
+    if (ran.current) return;
+    ran.current = true;
+    const p = new URLSearchParams(window.location.search);
+    window.history.replaceState({}, "", window.location.pathname); // hide ?code from the address bar
+    const next = safeNext(takeNext());
+
+    if (p.get("code")) {
+      exchangeOAuthCode(p.get("code")).then(
+        (u) => nav(next || homeFor(u), { replace: true }),
+        () => setError("Sign-in expired. Please try again."),
+      );
+    } else if (p.get("status") === "linked") {
+      const name = p.get("provider") === "github" ? "GitHub" : "Google";
+      refreshAccount().then(() => nav(`/account?linked=${encodeURIComponent(name)}`, { replace: true }));
+    } else {
+      const code = p.get("error") || "server_error";
+      setError(OAUTH_ERRORS[code] || "Something went wrong. Please try again.");
     }
-  }
+  }, [nav]);
 
   return (
-    <Page narrow={480}>
-      <Head title="Choose a new password">You'll be signed in once it's saved. Other devices get signed out.</Head>
-      <div className="panel">
-        {!token ? (
-          <p className="note bad" style={{ marginTop: 0 }}>
-            This link is missing its token. <Link className="linkish" to="/login?mode=forgot">Ask for a new reset link</Link>.
-          </p>
-        ) : (
-          <form onSubmit={submit}>
-            <label className="l" style={{ marginTop: 0 }} htmlFor="rp-new">New password</label>
-            <input id="rp-new" className="inp" type="password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} required minLength={8} maxLength={100} autoComplete="new-password" />
-            <label className="l" htmlFor="rp-again">Repeat it</label>
-            <input id="rp-again" className="inp" type="password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} required minLength={8} autoComplete="new-password" />
-            {err && (
-              <p className="note bad">
-                {err} <Link className="linkish" to="/login?mode=forgot">Get a new link</Link>
-              </p>
-            )}
-            <button className="btn" style={{ marginTop: 16, width: "100%" }} disabled={busy}>
-              {busy ? "Saving…" : "Save and sign in"}
-            </button>
-          </form>
-        )}
+    <AuthShell>
+      {error ? (
+        <div className="au-flow">
+          <span className="au-success-ic bad">
+            <AlertCircle className="h-6 w-6" />
+          </span>
+          <h1 className="au-title">Couldn't sign you in</h1>
+          <p className="au-lead">{error}</p>
+          <Link className="au-btn" to="/login" replace>
+            Back to sign in
+          </Link>
+        </div>
+      ) : (
+        <Spinner text="Signing you in…" />
+      )}
+    </AuthShell>
+  );
+}
+
+function Spinner({ text }) {
+  return (
+    <div className="au-wait">
+      <Loader2 className="h-6 w-6 au-spin" />
+      <span>{text}</span>
+    </div>
+  );
+}
+
+// ---- Layout: form on the left, Anobyt on the right ----
+
+export function AuthShell({ children }) {
+  return (
+    <div className="au">
+      <section className="au-main">
+        <header className="au-top">
+          <Link to="/" className="au-brand-link" aria-label="Anobyt home">
+            <img src="/anobyt-icon.svg" alt="" />
+            <span>Anobyt</span>
+          </Link>
+          <ThemeToggle className="icon-btn" />
+        </header>
+        <div className="au-body">{children}</div>
+        {/* Phones don't get the side panel: a compact version of it. */}
+        <ul className="au-mob-aud" aria-label="Anobyt is for">
+          {AUDIENCES.map(({ icon: Icon, title, cls }) => (
+            <li key={title} className={cls}>
+              <Icon className="h-4 w-4" /> {title}
+            </li>
+          ))}
+        </ul>
+        <footer className="au-bottom">
+          <span>© {new Date().getFullYear()} Anobyt</span>
+          <span>
+            <Link to="/about">About</Link> · <Link to="/faq">Help</Link>
+          </span>
+        </footer>
+      </section>
+      <BrandPanel />
+    </div>
+  );
+}
+
+const AUDIENCES = [
+  { icon: Landmark, title: "Government", text: "Exam-prep cells, mock tests and tracking for govt. institutes", cls: "b1" },
+  { icon: GraduationCap, title: "Colleges", text: "Placement batches, proctored tests and mock interviews", cls: "b2" },
+  { icon: School, title: "Schools", text: "Anobyt Junior: coding and aptitude for school students", cls: "b3" },
+];
+
+function BrandPanel() {
+  return (
+    <aside className="au-side" aria-hidden="true">
+      <div className="au-side-grid" />
+      <div className="au-glow g1" />
+      <div className="au-glow g2" />
+
+      <div className="au-side-copy">
+        <span className="au-side-eyebrow">One platform · every campus</span>
+        <h2>
+          Learning, testing and placements, <em>managed in one place.</em>
+        </h2>
       </div>
-    </Page>
+
+      <div className="au-stage">
+        <svg className="au-links" viewBox="0 0 400 400" preserveAspectRatio="none">
+          <circle cx="200" cy="200" r="150" className="ring r1" />
+          <circle cx="200" cy="200" r="105" className="ring r2" />
+          <path d="M200 200 L200 52" className="beam" />
+          <path d="M200 200 L72 290" className="beam" />
+          <path d="M200 200 L328 290" className="beam" />
+        </svg>
+        <div className="au-hub">
+          <span className="au-hub-pulse" />
+          <img src="/anobyt-icon.svg" alt="" />
+          <b>Anobyt</b>
+        </div>
+        {AUDIENCES.map(({ icon: Icon, title, text, cls }) => (
+          <div key={title} className={`au-bubble ${cls}`}>
+            <span className="au-bubble-ic">
+              <Icon className="h-5 w-5" />
+            </span>
+            <span>
+              <b>{title}</b>
+              <small>{text}</small>
+            </span>
+          </div>
+        ))}
+        <span className="au-dot d1" />
+        <span className="au-dot d2" />
+        <span className="au-dot d3" />
+        <span className="au-dot d4" />
+      </div>
+
+      <ul className="au-side-chips">
+        <li>
+          <Video className="h-4 w-4" /> Mock interviews
+        </li>
+        <li>
+          <ClipboardCheck className="h-4 w-4" /> Proctored tests
+        </li>
+        <li>
+          <BadgeCheck className="h-4 w-4" /> Score cards
+        </li>
+        <li>
+          <Users className="h-4 w-4" /> Batch management
+        </li>
+      </ul>
+    </aside>
   );
 }

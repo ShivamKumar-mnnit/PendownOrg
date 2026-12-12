@@ -3,44 +3,26 @@
 // attempts, interviews, scorecards, announcements and college onboarding.
 //
 // Every request sends X-Secret-Key, plus `Authorization: Bearer <token>` once
-// signed in. The key ships in the bundle by design: it only stops casual
-// scripts, the logins protect the data.
+// signed in. The token is the auth service's access token (src/lib/auth.js);
+// sign-in itself no longer happens here. The key ships in the bundle by design:
+// it only stops casual scripts, the logins protect the data.
 //
 // The server only allows the https://anobyt.in origin (CORS), so everywhere
 // else requests go through a same-origin proxy at /ds: the Vite proxy in
 // `npm run dev` (vite.config.js), the ds Netlify function on branch deploys.
+
+import { currentAccessToken, getAccessToken } from "./auth";
 
 const PROD_HOSTS = ["anobyt.in"];
 const BASE =
   import.meta.env.VITE_DATA_API_URL ||
   (typeof window !== "undefined" && PROD_HOSTS.includes(window.location.hostname) ? "https://dataservice.anobyt.in" : "/ds");
 const KEY = import.meta.env.VITE_DATA_API_KEY || "9cf3f911e5c7ac0bde2826a82359248e537fd8aa8b5af41d98135c9dbf147803";
-const TOKEN_KEY = "anobyt_ds_token";
 
 export const SITE_URL = typeof window !== "undefined" ? window.location.origin : "https://anobyt.in";
 
-// ---- Sign-in token ----
-
-let token = "";
-try {
-  token = localStorage.getItem(TOKEN_KEY) || "";
-} catch {
-  /* storage blocked: signed out until they sign in on this page */
-}
-const tokenSubs = new Set();
-
-export const getToken = () => token;
-export function setToken(t) {
-  token = t || "";
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* stays signed in for this page only */
-  }
-}
-/** Called when the server rejects the saved token (expired, logged out everywhere, deactivated). */
-export const onSignedOut = (fn) => (tokenSubs.add(fn), () => tokenSubs.delete(fn));
+/** The current access token if fresh (sync, no network call). */
+export const getToken = () => currentAccessToken() || "";
 
 // ---- Requests ----
 
@@ -82,7 +64,8 @@ function queryString(query) {
  */
 export async function api(path, { method = "GET", body, form, query, raw = false, auth = true } = {}) {
   const headers = { "X-Secret-Key": KEY };
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
+  const token = auth ? await getAccessToken() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let res;
   try {
@@ -109,11 +92,8 @@ export async function api(path, { method = "GET", body, form, query, raw = false
     const wait = Number(res.headers.get("Retry-After")) || 60;
     throw new ApiError(`Too many requests. Please wait ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : `${wait} seconds`} and try again.`, 429);
   }
-  // A saved token that stopped working: sign out everywhere on this page.
-  if (res.status === 401 && auth && token && !path.startsWith("/api/auth/login") && path !== "/api/auth/change-password") {
-    setToken("");
-    tokenSubs.forEach((f) => f());
-  }
+  // A 401 here doesn't sign anyone out: sign-in belongs to the auth service, and the data
+  // service may not accept its tokens on every route yet.
   const extra = detailText(data?.details);
   let message = data?.message || data?.error || (res.status >= 500 ? "The server had a problem. Please try again in a moment." : `Request failed (${res.status}).`);
   if (extra && !message.includes(extra)) message += ` (${extra})`;
@@ -188,19 +168,11 @@ export const submitOnboarding = (fields, file) => api("/api/onboarding-requests"
 
 // ---- Auth ----
 
+// Sign-in, sign-up and passwords live on the auth service (src/lib/auth.js). Only the
+// data-service profile (role, college, phone, domain, resume) is read and edited here.
 export const authApi = {
-  register: (b) => api("/api/auth/register", { method: "POST", body: b, auth: false }),
-  login: (email, password) => api("/api/auth/login", { method: "POST", body: { email, password }, auth: false }),
-  loginCollege: (collegeCode, regNo, password) => api("/api/auth/login/college", { method: "POST", body: { collegeCode, regNo, password }, auth: false }),
-  google: (idToken) => api("/api/auth/google", { method: "POST", body: { idToken }, auth: false }),
-  verifyEmail: (t) => api("/api/auth/verify-email", { method: "POST", body: { token: t }, auth: false }),
-  forgotPassword: (email) => api("/api/auth/forgot-password", { method: "POST", body: { email }, auth: false }),
-  resetPassword: (t, newPassword) => api("/api/auth/reset-password", { method: "POST", body: { token: t, newPassword }, auth: false }),
-  changePassword: (currentPassword, newPassword) => api("/api/auth/change-password", { method: "POST", body: { currentPassword, newPassword } }),
   me: () => api("/api/auth/me"),
   updateMe: (b) => api("/api/auth/me", { method: "PATCH", body: b }),
-  resendVerification: () => api("/api/auth/resend-verification", { method: "POST" }),
-  logoutAll: () => api("/api/auth/logout-all", { method: "POST" }),
 };
 
 // ---- Super admin ----

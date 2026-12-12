@@ -3,8 +3,8 @@ import {
   BadgeIndianRupee, BookOpen, Building2, CalendarRange, ClipboardList, Code2, Cpu, CreditCard, FileQuestion, Gauge, Inbox as Inbox_, KeyRound, Layers, Link2, LogOut, Mic,
   School, Settings2, Trophy, UserCog, UsersRound, Video,
 } from "lucide-react";
+import { Navigate } from "react-router-dom";
 import { Page } from "../components/ui";
-import { ForgotForm, SignInForm } from "../components/AuthForms";
 import { logout, useAccount } from "../lib/account";
 import { ROLE_LABELS, isAdminRole } from "../lib/dataService";
 import { usePageSEO } from "../lib/seo";
@@ -66,20 +66,8 @@ const TAB_KEY = "anobyt_admin_tab";
 export default function Admin() {
   usePageSEO({ title: "Admin", description: "Internal admin panel.", path: "/admin", noindex: true });
   const { user, loaded } = useAccount();
-  const [forgot, setForgot] = useState(false);
-
   if (!loaded) return <Page narrow={420}><p className="note">Loading…</p></Page>;
-
-  if (!user)
-    return (
-      <Page narrow={440}>
-        <div style={{ textAlign: "center", marginBottom: 18 }}>
-          <h1 style={{ fontSize: 26, margin: "0 0 6px" }}>Admin sign-in</h1>
-          <p className="note" style={{ marginTop: 0 }}>Use your Anobyt admin account.</p>
-        </div>
-        {forgot ? <ForgotForm onMode={() => setForgot(false)} /> : <SignInForm adminOnly onMode={() => setForgot(true)} />}
-      </Page>
-    );
+  if (!user) return <Navigate to="/login?next=/admin" replace />;
 
   if (!isAdminRole(user))
     return (

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check } from "lucide-react";
 import WhatsAppIcon from "../components/WhatsAppIcon";
-import { call } from "../lib/testsApi";
-import { buildAdminWaLink } from "../lib/whatsapp";
+import { buildAdminWaLink, openWhatsApp } from "../lib/whatsapp";
+import { useAccount } from "../lib/account";
+import { addRequest, getProfile, getRequests, saveProfile } from "../lib/profile";
 import { usePageSEO } from "../lib/seo";
 
 // Each colour is a hue used for a card's tint, border and sticker.
@@ -262,9 +263,85 @@ function BugHunt() {
   );
 }
 
-/** Booking form for schools. Requests land in the admin Inbox as "School". */
+/**
+ * Booking form for schools. Sending needs an Anobyt account: the form is pre-filled from the
+ * account, the saved profile and the last request, every request is kept on the sender's
+ * dashboard, and it reaches the Anobyt team over WhatsApp with all the details.
+ */
 function BookingForm() {
-  const [form, setForm] = useState(EMPTY);
+  const { user, loaded } = useAccount();
+  // Back from sign-in at /junior#book-workshop: the page loads lazily, so scroll once the form is here.
+  useEffect(() => {
+    if (loaded && window.location.hash === "#book-workshop") document.getElementById("book-workshop")?.scrollIntoView({ block: "start" });
+  }, [loaded]);
+  if (!loaded)
+    return (
+      <div className="jr-form jr-done">
+        <p className="note">Loading…</p>
+      </div>
+    );
+  if (!user) return <BookingSignIn />;
+  return <BookingFormFor user={user} />;
+}
+
+function BookingSignIn() {
+  const next = encodeURIComponent("/junior#book-workshop");
+  return (
+    <div className="jr-form jr-done">
+      <div className="jr-ticket">🎟️</div>
+      <div className="jr-confetti" aria-hidden="true">
+        🔐
+      </div>
+      <h3>Sign in to book a workshop</h3>
+      <p>It takes a minute. We'll fill in your details for you, and you can follow every request from your dashboard.</p>
+      <div className="row" style={{ justifyContent: "center" }}>
+        <Link className="jr-btn" style={tint(C.orange)} to={`/login?next=${next}`}>
+          Sign in
+        </Link>
+        <Link className="jr-btn ghost" to={`/signup?next=${next}`}>
+          Create a free account
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Starting values: account name + email, the saved profile, then the school details of the last request. */
+function prefill(user) {
+  const p = getProfile(user);
+  const last = getRequests(user).find((r) => r.kind === "school")?.data || {};
+  return {
+    ...EMPTY,
+    name: user.name || "",
+    email: user.email || "",
+    phone: p.phone || last.phone || "",
+    school: p.organization || last.school || "",
+    city: p.city || last.city || "",
+    role: p.designation || last.role || "",
+  };
+}
+
+const schoolWaMessage = (f) =>
+  [
+    "Hi Anobyt! I'd like to book an Anobyt Junior workshop.",
+    "",
+    `School: ${f.school}${f.city ? `, ${f.city}` : ""}`,
+    `Contact: ${f.name}${f.role ? ` (${f.role})` : ""}`,
+    f.phone && `Phone: ${f.phone}`,
+    f.email && `Email: ${f.email}`,
+    `Classes: ${f.classes.length ? f.classes.join(", ") : "Not specified"}`,
+    `Topic: ${f.topic || "Not sure yet"}`,
+    f.students && `Students: about ${f.students}`,
+    `Where: ${f.mode}`,
+    f.when && `When: ${f.when}`,
+    f.message && `Note: ${f.message}`,
+  ]
+    .filter((x) => x !== false && x !== "" && x != null)
+    .join("\n");
+
+function BookingFormFor({ user }) {
+  const [form, setForm] = useState(() => prefill(user));
+  const [prefilled] = useState(() => !!(form.school || form.phone));
   const [errors, setErrors] = useState({});
   const [state, setState] = useState({ busy: false, done: false, err: "" });
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -279,59 +356,60 @@ function BookingForm() {
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = "Enter a valid email or leave it empty.";
     setErrors(next);
     if (Object.keys(next).length) return;
-    setState({ busy: true, done: false, err: "" });
-    try {
-      await call("/api/leads", {
-        method: "POST",
-        body: {
-          kind: "school",
-          name: form.name.trim(),
-          phone: form.phone.trim(),
-          email: form.email.trim(),
-          website: form.website,
-          data: {
-            school: form.school.trim(),
-            city: form.city.trim(),
-            role: form.role.trim(),
-            classes: form.classes.length ? form.classes.join(", ") : "Not specified",
-            students: form.students,
-            topic: form.topic || "Not sure yet",
-            mode: form.mode,
-            when: form.when.trim(),
-            message: form.message.trim(),
-          },
-        },
-      });
-      setState({ busy: false, done: true, err: "" });
-    } catch (x) {
-      setState({ busy: false, done: false, err: x.message || "Couldn't send. Please message us on WhatsApp instead." });
-    }
+    if (form.website) return; // honeypot: bots fill the hidden field
+
+    const f = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]));
+    // Opened straight from the submit click, so browsers don't block it as a pop-up.
+    openWhatsApp(buildAdminWaLink(schoolWaMessage(f)));
+    saveProfile(user, { phone: f.phone, organization: f.school, city: f.city, designation: f.role });
+    addRequest(user, "school", `Workshop for ${f.school}`, {
+      school: f.school,
+      city: f.city,
+      name: f.name,
+      role: f.role,
+      phone: f.phone,
+      email: f.email,
+      classes: f.classes.length ? f.classes.join(", ") : "Not specified",
+      students: f.students,
+      topic: f.topic || "Not sure yet",
+      mode: f.mode,
+      when: f.when,
+      message: f.message,
+    });
+    setState({ busy: false, done: true, err: "" });
   }
 
   if (state.done) {
-    const wa = buildAdminWaLink(`Hi Anobyt! I just requested an Anobyt Junior workshop for ${form.school}. Contact: ${form.name}, ${form.phone || form.email}.`);
+    const wa = buildAdminWaLink(schoolWaMessage(form));
     return (
       <div className="jr-form jr-done">
         <div className="jr-confetti" aria-hidden="true">
           🎉
         </div>
-        <h3>Request received!</h3>
-        <p>Thanks, {form.name.split(" ")[0]}. We'll call you within a day to plan the workshop for {form.school}.</p>
+        <h3>Almost done: press Send in WhatsApp</h3>
+        <p>
+          Thanks, {form.name.split(" ")[0]}. WhatsApp opened with your request for {form.school}. Press <b>Send</b> there and we'll call you within a day. The
+          request is also saved on your dashboard.
+        </p>
         <div className="row" style={{ justifyContent: "center" }}>
           <a className="jr-btn" style={tint(C.green)} href={wa} target="_blank" rel="noopener noreferrer">
-            <WhatsAppIcon className="h-4 w-4" /> Also ping us on WhatsApp
+            <WhatsAppIcon className="h-4 w-4" /> Open WhatsApp again
           </a>
-          <button
-            type="button"
-            className="jr-btn ghost"
-            onClick={() => {
-              setForm(EMPTY);
-              setState({ busy: false, done: false, err: "" });
-            }}
-          >
-            Send another request
-          </button>
+          <Link className="jr-btn ghost" to="/dashboard">
+            Go to my dashboard
+          </Link>
         </div>
+        <button
+          type="button"
+          className="linkish"
+          style={{ marginTop: 18 }}
+          onClick={() => {
+            setForm(prefill(user));
+            setState({ busy: false, done: false, err: "" });
+          }}
+        >
+          Send another request
+        </button>
       </div>
     );
   }
@@ -340,7 +418,9 @@ function BookingForm() {
     <form className="jr-form" onSubmit={send} noValidate>
       <div className="jr-ticket">🎟️</div>
       <h3>Book your school's tech adventure</h3>
-      <p className="note" style={{ marginTop: 0 }}>Takes a minute. No payment needed to enquire.</p>
+      <p className="note" style={{ marginTop: 0 }}>
+        {prefilled ? "We've filled in your details from your account. Check them and pick the workshop." : "Takes a minute. No payment needed to enquire."}
+      </p>
       <div className="two">
         <Field id="j-school" label="School name" error={errors.school}>
           <input id="j-school" className={`inp${errors.school ? " err" : ""}`} value={form.school} onChange={set("school")} maxLength={200} placeholder="e.g. Delhi Public School" />
@@ -415,7 +495,7 @@ function BookingForm() {
       <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={set("website")} />
       {state.err && <p className="note bad">{state.err}</p>}
       <button className="jr-btn jr-wide" style={{ marginTop: 18, ...tint(C.orange) }} disabled={state.busy}>
-        {state.busy ? "Sending…" : "Request a workshop 🚀"}
+        <WhatsAppIcon className="h-4 w-4" /> {state.busy ? "Sending…" : "Send request on WhatsApp 🚀"}
       </button>
     </form>
   );
