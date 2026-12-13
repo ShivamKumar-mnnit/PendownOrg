@@ -238,19 +238,27 @@ function MyProblems() {
   return (
     <section className="panel">
       <h3 className="dash-h">Problems you added</h3>
+      <p className="note" style={{ marginTop: 0 }}>You can practise your problems here while they are in review. Only you can see them until an admin publishes them.</p>
       <ListState state={list} items={itemsOf(list.data)} empty="You haven't added a problem yet" emptyText="Add one: it shows to everyone once an admin publishes it.">
         {(items) => (
           <ul className="mini">
             {items.map((p) => (
               <li key={p.id} className="mini-row">
                 <span>
-                  <b>{p.status === "PUBLISHED" ? <Link to={`/problem/${p.id}`}>{p.title}</Link> : p.title}</b>
+                  <b>
+                    <Link to={`/problem/${p.id}`}>{p.title}</Link>
+                  </b>
                   <small>
                     <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span> {(p.topics || []).join(", ")}
                     {p.reviewNote && ` · Reviewer: “${p.reviewNote}”`}
                   </small>
                 </span>
-                {p.status === "PENDING_REVIEW" ? <span className="tag med">In review</span> : <Status value={p.status} />}
+                <span className="row" style={{ gap: 8, alignItems: "center" }}>
+                  {p.status === "PENDING_REVIEW" ? <span className="tag med">In review</span> : <Status value={p.status} />}
+                  <Link className="btn sm" to={`/problem/${p.id}`}>
+                    Practise
+                  </Link>
+                </span>
               </li>
             ))}
           </ul>

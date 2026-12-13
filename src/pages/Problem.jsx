@@ -127,13 +127,20 @@ function Workspace({ p: loaded }) {
   }
 
   const judging = sub && sub.status !== "DONE";
+  const unpublished = p.status && p.status !== "PUBLISHED";
 
   return (
     <div className="solve">
       <section className="solve-left">
-        <Link className="linkish" to="/problems">
-          <ChevronLeft className="h-4 w-4" style={{ display: "inline", verticalAlign: -3 }} /> All problems
+        {/* Authors can open their own problem before it is published (the server allows only them). */}
+        <Link className="linkish" to={unpublished ? "/problems?tab=mine" : "/problems"}>
+          <ChevronLeft className="h-4 w-4" style={{ display: "inline", verticalAlign: -3 }} /> {unpublished ? "My problems" : "All problems"}
         </Link>
+        {unpublished && (
+          <p className="note" style={{ margin: "8px 0 0" }}>
+            {p.status === "PENDING_REVIEW" ? "In review" : label(p.status)}: only you can see and practise this problem. It shows in All problems once an admin publishes it.
+          </p>
+        )}
         <div className="solve-title">
           <DoneTick p={p} onChange={setMarks} />
           <h1>{p.title}</h1>
