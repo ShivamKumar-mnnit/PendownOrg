@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Circle, Code2, Plus, Search, Users } from "lucide-react";
+import { Bookmark, Code2, Plus, Search, Users } from "lucide-react";
 import { Page } from "../components/ui";
 import { ErrorNote, ListState, Loading, Pager, Status } from "../components/DataState";
 import ProblemForm from "../components/ProblemForm";
+import { DoneTick, ProblemMarks, withMarks } from "../components/ProblemMarks";
 import { useAccount } from "../lib/account";
 import { DIFFS, diffClass, itemsOf, label, useData } from "../lib/data";
 import { usePageSEO } from "../lib/seo";
@@ -58,7 +59,7 @@ export default function Problems() {
               </button>
             ))}
           </div>
-          {tab === "all" && <AllProblems />}
+          {tab === "all" && <AllProblems batchId={params.get("batch") || ""} setBatch={(id) => setParams(id ? { batch: id } : {}, { replace: true })} />}
           {tab === "mine" && <MyProblems />}
           {tab === "add" && <ProblemForm onDone={() => setParams({ tab: "mine" })} />}
         </>
@@ -67,14 +68,27 @@ export default function Problems() {
   );
 }
 
-function AllProblems() {
+function AllProblems({ batchId, setBatch }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [difficulty, setDifficulty] = useState("");
   const [page, setPage] = useState(0);
-  const list = useData("/problems", { q: query, difficulty, page, size: 25 });
+  const [bookmarked, setBookmarked] = useState(false);
+  const [marks, setMarks] = useState({}); // changes made on this page, by problem id
+  const list = useData("/problems", { q: query, difficulty, batchId, bookmarked: bookmarked || undefined, page, size: 25 });
+  const batches = useData("/batches/my-batches");
+  const myBatches = itemsOf(batches.data);
+  const batchName = (id) => myBatches.find((b) => b.id === id)?.name || "Batch";
+  const pickBatch = (id) => {
+    setBatch(id);
+    setPage(0);
+  };
+  const mark = (m) => {
+    setMarks((all) => ({ ...all, [m.problemId]: m }));
+    if (bookmarked && !m.bookmarked) list.reload();
+  };
   const stats = useData("/problems/stats");
-  const filtered = !!(query || difficulty);
+  const filtered = !!(query || difficulty || bookmarked || batchId);
 
   return (
     <div className="pr-layout">
@@ -105,28 +119,48 @@ function AllProblems() {
                 {d ? label(d) : "All"}
               </button>
             ))}
+            <button
+              type="button"
+              className={`chip${bookmarked ? " on" : ""}`}
+              aria-pressed={bookmarked}
+              onClick={() => {
+                setBookmarked(!bookmarked);
+                setPage(0);
+              }}
+            >
+              <Bookmark className="h-3.5 w-3.5" style={{ display: "inline", verticalAlign: -2 }} /> Bookmarked
+            </button>
+            {batchId && (
+              <button type="button" className="chip on" onClick={() => pickBatch("")} title="Show all problems">
+                {batchName(batchId)} ✕
+              </button>
+            )}
           </div>
         </form>
         <ListState
           state={list}
           items={itemsOf(list.data)}
           empty={filtered ? "No problem matches" : "Problems are on their way"}
-          emptyText={filtered ? "Try another search or difficulty." : "The Anobyt team is adding problems. Come back soon, or add your own."}
+          emptyText={filtered ? "Try another search or filter." : "The Anobyt team is adding problems. Come back soon, or add your own."}
         >
           {(items) => (
             <div className="pr-table" role="table" aria-label="Problems">
               <div className="pr-row head" role="row">
-                <span role="columnheader">Status</span>
+                <span role="columnheader">Done</span>
                 <span role="columnheader">Title</span>
                 <span role="columnheader">Topics</span>
                 <span role="columnheader">Difficulty</span>
+                <span role="columnheader">Practise</span>
               </div>
-              {items.map((p) => (
-                <Link key={p.id} to={`/problem/${p.id}`} className="pr-row" role="row">
-                  <span role="cell" className="pr-st">
-                    {p.solved ? <CheckCircle2 className="h-4 w-4 ok" aria-label="Solved" /> : <Circle className="h-4 w-4" aria-label="Not solved" />}
+              {items.map((item) => withMarks(item, marks[item.id])).map((p) => (
+                <div key={p.id} className="pr-row" role="row">
+                  <span role="cell">
+                    <DoneTick p={p} onChange={mark} />
                   </span>
-                  <b role="cell">{p.title}</b>
+                  <span role="cell" className="pr-name">
+                    <Link to={`/problem/${p.id}`}>{p.title}</Link>
+                    {p.batchId && <span className="tag">{batchName(p.batchId)}</span>}
+                  </span>
                   <span role="cell" className="pr-topics">
                     {(p.topics || []).slice(0, 3).map((t) => (
                       <i key={t}>{t}</i>
@@ -135,7 +169,13 @@ function AllProblems() {
                   <span role="cell">
                     <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span>
                   </span>
-                </Link>
+                  <span role="cell" className="pr-do">
+                    <Link className="btn sm" to={`/problem/${p.id}`} title="Solve on Anobyt">
+                      Solve
+                    </Link>
+                    <ProblemMarks p={p} onChange={mark} />
+                  </span>
+                </div>
               ))}
             </div>
           )}
@@ -152,9 +192,17 @@ function AllProblems() {
           <h3 className="dash-h">
             <Users className="h-5 w-5" /> Batch problems
           </h3>
-          <p className="note" style={{ marginTop: 0 }}>
-            Problems set for your batch, with their own ranking. <span className="tag prem">Coming soon</span>
-          </p>
+          <ListState state={batches} items={myBatches} empty="You are not in a batch" emptyText="Open the join link from your teacher, or ask them to add your email.">
+            {(items) => (
+              <div className="pick">
+                {items.map((b) => (
+                  <button key={b.id} type="button" className={`chip${batchId === b.id ? " on" : ""}`} onClick={() => pickBatch(batchId === b.id ? "" : b.id)}>
+                    {b.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </ListState>
         </div>
       </aside>
     </div>

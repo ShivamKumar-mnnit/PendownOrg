@@ -3,28 +3,11 @@ import { ErrorNote, ListState, Loading, Pager, Status } from "../../components/D
 import ProblemForm from "../../components/ProblemForm";
 import { auth } from "../../lib/auth";
 import { diffClass, fmtDay, fmtWhen, itemsOf, label, money, post, put, useData } from "../../lib/data";
+import { useAct } from "../../lib/useAct";
 
 // Admin area on the data service (/admin/**). The server checks every call; these screens
 // only hide what a role cannot do. Only the super admin approves or rejects requests,
 // changes prices and removes admin rights. Refunds, suspending and price changes ask first.
-
-/** Runs an action with busy / error state. */
-function useAct() {
-  const [busy, setBusy] = useState("");
-  const [err, setErr] = useState(null);
-  const run = async (key, fn, after) => {
-    setBusy(key);
-    setErr(null);
-    try {
-      await fn();
-      after?.();
-    } catch (e) {
-      setErr(e);
-    }
-    setBusy("");
-  };
-  return { busy, err, run };
-}
 
 // ---------------------------------------------------------------- Overview
 
@@ -460,10 +443,13 @@ export function Plans({ me }) {
 
 // ---------------------------------------------------------------- Problems
 
-export function Problems() {
+export function Problems({ me }) {
+  const isSuper = me.role === "SUPERADMIN";
   const [status, setStatus] = useState("PENDING_REVIEW");
   const [adding, setAdding] = useState(false);
-  const list = useData("/admin/problems", { status, size: 30 });
+  const [batchId, setBatchId] = useState("");
+  const list = useData("/admin/problems", { status, batchId, size: 30 });
+  const batches = itemsOf(useData("/admin/batches", { size: 100 }).data);
   const [open, setOpen] = useState(null);
   const [note, setNote] = useState("");
   const a = useAct();
@@ -474,7 +460,12 @@ export function Problems() {
         <button type="button" className="linkish" onClick={() => (setAdding(false), list.reload())}>
           ← Back to the list
         </button>
-        <ProblemForm intro="Add a problem for every student. It appears under “In review”: publish it there to make it live." onDone={() => (setAdding(false), setStatus("PENDING_REVIEW"), list.reload())} />
+        <ProblemForm
+          admin
+          superAdmin={isSuper}
+          intro={isSuper ? "Add a problem for every student or for one batch. It goes live at once." : "Add a problem for one batch. It goes live at once; only members of the batch see it."}
+          onDone={() => (setAdding(false), setStatus("PUBLISHED"), list.reload())}
+        />
       </>
     );
   return (
@@ -490,6 +481,14 @@ export function Problems() {
               {t}
             </button>
           ))}
+          <select className="inp" style={{ width: "auto" }} value={batchId} onChange={(e) => setBatchId(e.target.value)} aria-label="Batch">
+            <option value="">All batches</option>
+            {batches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
         </div>
         <button type="button" className="btn sm" onClick={() => setAdding(true)}>
           + Add a problem
@@ -505,7 +504,7 @@ export function Problems() {
                   <span>
                     <b>{p.title}</b>
                     <small>
-                      <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span> {(p.topics || []).join(", ")} · by {p.authorName} · {(p.testCases || []).length} hidden tests
+                      <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span> {(p.topics || []).join(", ")} · by {p.authorName} · {(p.testCases || []).length} hidden tests · {p.batchId ? `batch ${batches.find((b) => b.id === p.batchId)?.name || ""}` : "everyone"}
                     </small>
                   </span>
                   <button type="button" className="btn ghost sm" onClick={() => setOpen(open === p.id ? null : p.id)}>
@@ -525,6 +524,12 @@ export function Problems() {
                         test {i + 1}: {x.input} → {x.expectedOutput}
                       </pre>
                     ))}
+                    {p.editorial && <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>Editorial: {p.editorial}</p>}
+                    {p.leetcodeUrl && (
+                      <a className="linkish" href={p.leetcodeUrl} target="_blank" rel="noopener noreferrer">
+                        {p.leetcodeUrl}
+                      </a>
+                    )}
                     <input className="inp" placeholder="Note to the author (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
                     <div className="row">
                       {p.status !== "PUBLISHED" && (
@@ -618,58 +623,7 @@ export function Announcements() {
   );
 }
 
-// ---------------------------------------------------------------- Batches
-
-export function Batches() {
-  const list = useData("/admin/batches", { size: 50 });
-  const [open, setOpen] = useState(null);
-  const members = useData(open ? `/admin/batches/${open}/members` : null);
-  return (
-    <section className="panel">
-      <p className="note" style={{ marginTop: 0 }}>
-        Batches are created by an admin or through an approved request. <span className="tag prem">Batch problems coming soon</span>
-      </p>
-      <ListState state={list} items={itemsOf(list.data)} empty="No batches yet">
-        {(items) => (
-          <ul className="mini">
-            {items.map((b) => (
-              <li key={b.id}>
-                <div className="mini-row">
-                  <span>
-                    <b>{b.name}</b>
-                    <small>
-                      {label(b.categoryCode)} · {b.schedule} · from {fmtDay(b.startDate)} · {b.memberCount}/{b.capacity} · <Status value={b.status} />
-                    </small>
-                  </span>
-                  <button type="button" className="btn ghost sm" onClick={() => setOpen(open === b.id ? null : b.id)}>
-                    {open === b.id ? "Close" : "Members"}
-                  </button>
-                </div>
-                {open === b.id && (
-                  <div className="work-form">
-                    {members.loading ? (
-                      <Loading />
-                    ) : members.error ? (
-                      <ErrorNote error={members.error} />
-                    ) : !itemsOf(members.data).length ? (
-                      <p className="note" style={{ margin: 0 }}>No members yet.</p>
-                    ) : (
-                      itemsOf(members.data).map((m) => (
-                        <small key={m.id}>
-                          {m.name} · {m.email} · joined {fmtDay(m.createdAt)}
-                        </small>
-                      ))
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </ListState>
-    </section>
-  );
-}
+export { Batches } from "./BatchesAdmin";
 
 // ---------------------------------------------------------------- Audit log
 

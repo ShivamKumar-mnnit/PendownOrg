@@ -6,7 +6,7 @@ import { WorkshopBooking } from "../components/WorkshopKit";
 import { CONTACT_EMAIL, buildAdminWaLink, buildMailLink } from "../lib/whatsapp";
 import { fmtDay, itemsOf, useData } from "../lib/data";
 import { usePageSEO } from "../lib/seo";
-import { GOVT_EXAMS, GOVT_FAQ, GOV_URL } from "../lib/govExams";
+import { GOVT_EXAMS, GOVT_FAQ } from "../lib/govExams";
 
 // Government exam page: a plain notice board (latest updates, jobs, results) first, then
 // what Anobyt provides for preparation, a practice round and the workshop booking form.
@@ -337,8 +337,9 @@ export default function GovtExams() {
     title: "Government Jobs, Results & Exam Preparation | Anobyt",
     description:
       "Latest government vacancies and results, plus preparation for SSC, Banking, Railways, UPSC and state exams: workshops, mock tests and mentorship from Anobyt.",
-    // The page lives on its own subdomain (functions/_middleware.js).
-    path: GOV_URL,
+    // Canonical stays on anobyt.in: the production Worker serves only static files, so
+    // gov.anobyt.in/ returns the homepage HTML and can't carry this page's tags.
+    path: "/government-exams",
   });
   const wa = buildAdminWaLink("Hi Anobyt! I'd like to know about government exam preparation.");
   const latest = useGovFeed("latest");

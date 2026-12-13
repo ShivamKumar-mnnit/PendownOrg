@@ -7,6 +7,7 @@ import { Page } from "../components/ui";
 import { ErrorNote, Loading, Status } from "../components/DataState";
 import RunOutput from "../components/RunOutput";
 import RequireAuth from "../components/RequireAuth";
+import { DoneTick, ProblemMarks, withMarks } from "../components/ProblemMarks";
 import { runCode } from "../lib/compiler";
 import { LANGUAGES, getLanguage } from "../lib/editorLanguages";
 import { diffClass, fmtWhen, get, itemsOf, label, post, useData } from "../lib/data";
@@ -52,7 +53,9 @@ function Solve() {
   return <Workspace p={prob.data} />;
 }
 
-function Workspace({ p }) {
+function Workspace({ p: loaded }) {
+  const [marks, setMarks] = useState(null);
+  const p = withMarks(loaded, marks);
   const isDark = useIsDark();
   const langs = LANGUAGES.map((l) => l.id);
   const [lang, setLang] = useState(() => Object.keys(p.starterCode || {}).find((l) => langs.includes(l)) || "python");
@@ -108,7 +111,10 @@ function Workspace({ p }) {
         try {
           s = await get(`/problems/submissions/${s.id}`);
           setSub(s);
-          if (s.status === "DONE") return setBump((n) => n + 1);
+          if (s.status === "DONE") {
+            if (s.verdict === "ACCEPTED") setMarks((m) => ({ ...withMarks(loaded, m), solved: true, done: true }));
+            return setBump((n) => n + 1);
+          }
         } catch (e) {
           if (e.status !== 0) return setSubErr(e);
         }
@@ -128,7 +134,11 @@ function Workspace({ p }) {
         <Link className="linkish" to="/problems">
           <ChevronLeft className="h-4 w-4" style={{ display: "inline", verticalAlign: -3 }} /> All problems
         </Link>
-        <h1 style={{ fontSize: 26, margin: "10px 0 6px" }}>{p.title}</h1>
+        <div className="solve-title">
+          <DoneTick p={p} onChange={setMarks} />
+          <h1>{p.title}</h1>
+          <ProblemMarks p={p} onChange={setMarks} />
+        </div>
         <div className="row" style={{ gap: 6, marginBottom: 12 }}>
           <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span>
           {(p.topics || []).map((t) => (

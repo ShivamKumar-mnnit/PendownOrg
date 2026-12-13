@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { COMPANIES, COMPANY_DISCLAIMER } from "../src/lib/companyPrep.js";
 import { DEFAULT_COURSES, DEFAULT_FAQS } from "../src/lib/content/defaults.js";
-import { GOVT_EXAMS, GOVT_FAQ, GOV_URL } from "../src/lib/govExams.js";
+import { GOVT_EXAMS, GOVT_FAQ } from "../src/lib/govExams.js";
 
 const SITE = "https://anobyt.in";
 const NAME = "Anobyt";
@@ -99,7 +99,7 @@ const NAV = [
   ["/talks", "Tech talks"],
   ["/pricing", "Plans and pricing"],
   ["/junior", "Anobyt Junior (schools)"],
-  [GOV_URL, "Government exam preparation"],
+  ["/government-exams", "Government exam preparation"],
   ["/about", "About and contact"],
   ["/faq", "FAQ"],
 ];
@@ -175,8 +175,8 @@ function pages({ faqs, courses, events }) {
 
   add({
     path: "/problems",
-    title: "Coding Problems",
-    description: "Coding problems on Anobyt, added and reviewed by the Anobyt team: solve them in the browser and get your submission checked against test cases.",
+    title: "Coding problems: practise and submit",
+    description: "Solve coding problems in C, C++, Java, Python and JavaScript. Run your code, submit against hidden tests and track what you solved.",
     h1: "Coding problems",
     body: [p("Pick a problem by difficulty or topic, write your solution in the browser editor, run it with your own input and submit it to be checked against hidden test cases. Your solved problems and submissions are saved to your account.")],
   });
@@ -192,18 +192,18 @@ function pages({ faqs, courses, events }) {
 
   add({
     path: "/tests",
-    title: "Tests and Assessments",
-    description: "Timed tests on Anobyt for college, school and government exam preparation, with scores, solutions and performance by topic.",
-    h1: "Tests and assessments",
+    title: "Mock tests with results, rank and solutions",
+    description: "Timed mock tests for college placements, class 11 and 12, JEE and government exams. See your score, rank, weak topics and solutions.",
+    h1: "Mock tests",
     body: [p("Take timed tests for your track. Your answers save as you go; after you submit you see your score, the solutions and how you are doing by subject and topic.")],
   });
 
   add({
     path: "/prepare",
-    title: "Prepare with Anobyt: School, College or Government Exams",
-    description: "Choose your track on Anobyt: coding and AI for school students, placement preparation for college students, or government exam preparation.",
+    title: "Prepare with Anobyt: school, college and government exams",
+    description: "Pick who you are: school student, college student or government exam aspirant, and get the tests, practice and mentors made for you.",
     h1: "Who are you?",
-    body: [ul([`${a("/junior", "School students")}: coding and AI workshops.`, `${a("/colleges", "College students")}: coding problems, tests, mock interviews and placement preparation.`, `${a(GOV_URL, "Government exam aspirants")}: exam guides, tests and preparation.`])],
+    body: [ul([`${a("/junior", "School students")}: coding and AI workshops.`, `${a("/colleges", "College students")}: coding problems, tests, mock interviews and placement preparation.`, `${a("/government-exams", "Government exam aspirants")}: exam guides, tests and preparation.`])],
   });
 
   add({
@@ -322,10 +322,10 @@ function pages({ faqs, courses, events }) {
     ],
   });
 
-  // Built as /government-exams.html; functions/_middleware.js serves it at https://gov.anobyt.in/.
+  // Built as /government-exams.html. gov.anobyt.in shows the same page (client-side), but the
+  // canonical stays here: the static Worker serves the homepage HTML at gov.anobyt.in/.
   add({
     path: "/government-exams",
-    url: GOV_URL,
     title: "Government Jobs, Results & Exam Preparation | Anobyt",
     description:
       "Latest government vacancies and results, plus preparation for SSC, Banking, Railways, UPSC and state exams: workshops, mock tests and mentorship from Anobyt.",
@@ -343,9 +343,9 @@ function pages({ faqs, courses, events }) {
 
   add({
     path: "/pricing",
-    title: "Plans and Pricing",
-    description: "Compare Anobyt plans for school students, college students and government exam aspirants.",
-    h1: "Plans and pricing",
+    title: "Pricing: Anobyt Starter, Growth and Elite",
+    description: "Compare Anobyt plans for college students, class 11 and 12, JEE and government exam aspirants: mock tests, interviews, mentoring, projects and more.",
+    h1: "Plans that grow with your preparation",
     priority: "0.6",
     body: [p("Compare what each Anobyt plan includes for your track. Prices are shown on this page when a plan is available to buy.")],
   });
@@ -407,7 +407,7 @@ function sitemap(list) {
 }
 
 // Signed-in and one-off pages that shouldn't show up in search.
-const PRIVATE = ["/admin", "/account", "/trainer", "/workspace", "/login", "/verify-email", "/reset-password", "/exam/", "/t/", "/results/", "/assessment/", "/take", "/code-room/", "/interview-report/", "/ms-auth.html"];
+const PRIVATE = ["/admin", "/account", "/trainer", "/workspace", "/mentor", "/join-batch/", "/login", "/signup", "/forgot-password", "/auth/", "/verify-email", "/reset-password", "/exam/", "/t/", "/results/", "/assessment/", "/take", "/code-room/", "/interview-report/", "/ms-auth.html"];
 // AI and search crawlers, listed so it's explicit they're welcome.
 const BOTS = ["Googlebot", "Bingbot", "GPTBot", "ChatGPT-User", "OAI-SearchBot", "ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot", "Applebot-Extended", "CCBot", "meta-externalagent", "DuckDuckBot", "YandexBot"];
 

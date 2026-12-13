@@ -16,9 +16,9 @@ const LANGUAGE_OPTIONS = LANGUAGES.map((l) => ({ value: l.id, label: l.label }))
 
 export default function Compiler() {
   usePageSEO({
-    title: "Online Code Compiler — Python, JavaScript, Java, C, C++",
+    title: "Online Code Compiler: Python, JavaScript, Java, C, C++",
     description:
-      "Free online compiler and code editor. Write and run Python, JavaScript, Java, C, and C++ code directly in your browser — no signup required.",
+      "Free online compiler and code editor from Anobyt. Write and run Python, JavaScript, Java, C and C++ in your browser, with custom input and no sign-up.",
     path: "/compiler",
   });
 

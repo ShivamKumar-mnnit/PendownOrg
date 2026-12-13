@@ -5,3 +5,33 @@
 /codevita                             /courses/tcs-codevita           301
 /codevita/*                           /courses/tcs-codevita/:splat    301
 /courses/tcs-codevita-crash-course    /courses/tcs-codevita           301
+
+# Pages removed on 2026-12-13 (they were indexed; 301 keeps their ranking signals)
+/premium                              /pricing                        301
+/practice                             /tests                          301
+/practice/*                           /tests                          301
+/problems/year/*                      /problems                       301
+/college                              /colleges                       301
+/dashboard                            /account                        301
+/trainer                              /admin                          301
+/workspace                            /admin                          301
+
+# App-only routes have no pre-built file. Serve them the app shell instead of the
+# homepage HTML (which carries the homepage canonical). Patterns must not match a
+# pre-built page in dist/ (scripts/prerender.mjs).
+/problem/*                            /app.html                       200
+/join-batch/*                         /app.html                       200
+/tests/*                              /app.html                       200
+/courses/:id/learn/*                  /app.html                       200
+/courses/tcs-codevita/mock/*          /app.html                       200
+/courses/tcs-codevita/solve/*         /app.html                       200
+/courses/tcs-codevita/report/*        /app.html                       200
+/account                              /app.html                       200
+/admin                                /app.html                       200
+/admin/*                              /app.html                       200
+/mentor                               /app.html                       200
+/login                                /app.html                       200
+/signup                               /app.html                       200
+/forgot-password                      /app.html                       200
+/auth/*                               /app.html                       200
+/join-batch/*                         /app.html                       200

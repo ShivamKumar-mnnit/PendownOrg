@@ -25,9 +25,10 @@ const BEST = [
 
 export default function Home() {
   usePageSEO({
-    title: "Anobyt | Coding, mock tests, mentors and exam preparation",
+    // Same title and description as the prerendered page (scripts/prerender.mjs), which has ranking history.
+    title: "Anobyt | Mock Interviews & Mentorship for College Students",
     description:
-      "Anobyt helps college students, school students and government exam aspirants prepare: coding problems, mock tests, mock interviews with mentors, an online compiler and plans that grow with you.",
+      "Anobyt helps college students crack placements: 1:1 mock interviews with industry mentors, coding practice, an online compiler, tests and hiring guides.",
     path: "/",
   });
   const home = useData("/content/home", undefined);

@@ -22,6 +22,7 @@ const Courses = lazy(() => import("./pages/Courses"));
 const Placement = lazy(() => import("./pages/Placement"));
 const Problems = lazy(() => import("./pages/Problems"));
 const Problem = lazy(() => import("./pages/Problem"));
+const JoinBatch = lazy(() => import("./pages/JoinBatch"));
 const Prepare = lazy(() => import("./pages/Prepare"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const Tests = lazy(() => import("./pages/Tests"));
@@ -108,6 +109,7 @@ export default function App() {
           <Route path="/college" element={<Navigate to="/colleges" replace />} />
           <Route path="/problems" element={lazyPage(<Problems />)} />
           <Route path="/problem/:id" element={lazyPage(<Problem />)} />
+          <Route path="/join-batch/:code" element={lazyPage(<JoinBatch />)} />
           {/* The dashboard became the account page. */}
           <Route path="/dashboard" element={<Navigate to="/account" replace />} />
           <Route path="/talks" element={lazyPage(<Talks />)} />

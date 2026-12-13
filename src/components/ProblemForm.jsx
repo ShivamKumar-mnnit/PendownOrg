@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { ErrorNote } from "./DataState";
-import { DIFFS, label, post } from "../lib/data";
+import { DIFFS, itemsOf, label, post, useData } from "../lib/data";
 
 // Adds a coding problem (POST /problems). Students' problems stay PENDING_REVIEW until an
 // admin publishes them. Test cases are hidden from other users.
+// `admin`: POST /admin/problems, live at once. An admin chooses a batch; only the super admin
+// (`superAdmin`) can add a problem for every student.
 
 const emptyPair = (outKey) => ({ input: "", [outKey]: "" });
 
@@ -29,8 +31,9 @@ function Pairs({ rows, setRows, outKey, title }) {
   );
 }
 
-export default function ProblemForm({ onDone, intro }) {
-  const [f, setF] = useState({ title: "", statement: "", difficulty: "EASY", topics: "", inputFormat: "", outputFormat: "", constraints: "" });
+export default function ProblemForm({ onDone, intro, admin = false, superAdmin = false }) {
+  const [f, setF] = useState({ title: "", statement: "", difficulty: "EASY", topics: "", inputFormat: "", outputFormat: "", constraints: "", leetcodeUrl: "", editorial: "", batchId: "" });
+  const batches = useData(admin ? "/admin/batches" : null, { size: 100 });
   const [examples, setExamples] = useState([emptyPair("output")]);
   const [cases, setCases] = useState([emptyPair("expectedOutput"), emptyPair("expectedOutput")]);
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ export default function ProblemForm({ onDone, intro }) {
     setErr(null);
     try {
       setDone(
-        await post("/problems", {
+        await post(admin ? "/admin/problems" : "/problems", {
           title: f.title.trim(),
           statement: f.statement.trim(),
           difficulty: f.difficulty,
@@ -56,6 +59,9 @@ export default function ProblemForm({ onDone, intro }) {
           inputFormat: f.inputFormat.trim() || undefined,
           outputFormat: f.outputFormat.trim() || undefined,
           constraints: f.constraints.trim() || undefined,
+          leetcodeUrl: f.leetcodeUrl.trim() || undefined,
+          editorial: f.editorial.trim() || undefined,
+          batchId: (admin && f.batchId) || undefined,
           examples: examples.filter((x) => x.input || x.output),
           testCases: cases.filter((x) => x.input || x.expectedOutput),
         }),
@@ -70,7 +76,7 @@ export default function ProblemForm({ onDone, intro }) {
     return (
       <div className="panel">
         <p className="note ok" style={{ marginTop: 0 }}>
-          “{done.title}” is saved. {done.status === "PUBLISHED" ? "It is live." : "It shows to everyone once an admin publishes it."}
+          “{done.title}” is saved. {done.status === "PUBLISHED" ? done.batchId ? "The batch can see it now." : "It is live." : "It shows to everyone once an admin publishes it."}
         </p>
         <button type="button" className="btn" onClick={() => onDone?.(done)}>
           Done
@@ -101,8 +107,23 @@ export default function ProblemForm({ onDone, intro }) {
           </select>
         </label>
       </div>
+      {admin && (
+        <label className="lbl">
+          Who sees it
+          <select className="inp" value={f.batchId} onChange={set("batchId")} required={!superAdmin}>
+            <option value="">{superAdmin ? "Every signed-in student" : "Choose a batch…"}</option>
+            {itemsOf(batches.data).map((b) => (
+              <option key={b.id} value={b.id}>
+                Batch: {b.name}
+              </option>
+            ))}
+          </select>
+          {!superAdmin && <small>Only members of the batch see the problem. Create batches under Batches.</small>}
+        </label>
+      )}
+      <ErrorNote error={batches.error} onRetry={batches.reload} />
       <label className="lbl">
-        Statement
+        Description
         <textarea className={`inp${fe.statement ? " err" : ""}`} rows={5} value={f.statement} onChange={set("statement")} required maxLength={10000} />
         {fe.statement && <small className="bad">{fe.statement}</small>}
       </label>
@@ -125,7 +146,18 @@ export default function ProblemForm({ onDone, intro }) {
         </label>
       </div>
       <Pairs rows={examples} setRows={setExamples} outKey="output" title="Examples (shown to students)" />
-      <Pairs rows={cases} setRows={setCases} outKey="expectedOutput" title="Hidden test cases (used on submit)" />
+      <Pairs rows={cases} setRows={setCases} outKey="expectedOutput" title="Hidden test cases (used on submit, at least one)" />
+      {fe.testCases && <small className="bad">Add at least one hidden test case.</small>}
+      <label className="lbl">
+        LeetCode link (optional)
+        <input className={`inp${fe.leetcodeUrl ? " err" : ""}`} type="url" value={f.leetcodeUrl} onChange={set("leetcodeUrl")} maxLength={300} placeholder="https://leetcode.com/problems/two-sum/" />
+        {fe.leetcodeUrl && <small className="bad">{fe.leetcodeUrl}</small>}
+      </label>
+      <label className="lbl">
+        Editorial (optional)
+        <textarea className={`inp${fe.editorial ? " err" : ""}`} rows={4} value={f.editorial} onChange={set("editorial")} maxLength={20000} placeholder="Explain the solution in words" />
+        {fe.editorial && <small className="bad">{fe.editorial}</small>}
+      </label>
       <ErrorNote error={err} />
       <button type="submit" className="btn" disabled={busy} style={{ marginTop: 14 }}>
         {busy ? "Saving…" : "Save problem"}
