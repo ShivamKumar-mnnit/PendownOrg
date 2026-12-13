@@ -63,7 +63,7 @@ const ORG = {
   logo: { "@type": "ImageObject", url: `${SITE}/anobyt-icon.svg` },
   image: `${SITE}/og-image.png`,
   description:
-    "Anobyt helps college students get placement-ready with 1:1 mock interviews, mentorship from working professionals, year-wise coding practice, an online compiler, tests and company-wise hiring guides. Colleges can onboard whole batches.",
+    "Anobyt helps college students get placement-ready with 1:1 mock interviews, mentorship from working professionals, coding problems, an online compiler, tests and company-wise hiring guides. Colleges can onboard whole batches.",
   email: EMAILS[0],
   telephone: PHONE,
   areaServed: { "@type": "Country", name: "India" },
@@ -87,16 +87,17 @@ const NAV = [
   ["/", "Home"],
   ["/book", "Book a mock interview"],
   ["/mentors", "Mentorship"],
-  ["/problems", "Coding practice"],
+  ["/prepare", "Prepare: school, college or government exams"],
+  ["/problems", "Coding problems"],
   ["/compiler", "Online compiler"],
-  ["/practice", "Tests"],
+  ["/tests", "Tests"],
   ["/courses/tcs-codevita", "TCS CodeVita Crash Course"],
   ["/companies", "Company hiring guides"],
   ["/courses", "Courses"],
   ["/placement", "Placement guide"],
   ["/colleges", "For colleges"],
   ["/talks", "Tech talks"],
-  ["/premium", "Plans"],
+  ["/pricing", "Plans and pricing"],
   ["/junior", "Anobyt Junior (schools)"],
   [GOV_URL, "Government exam preparation"],
   ["/about", "About and contact"],
@@ -115,13 +116,13 @@ function pages({ faqs, courses, events }) {
     h1: "Anobyt: mock interviews and mentorship for college students",
     priority: "1.0",
     body: [
-      p("Anobyt (anobyt.in) helps college students in India get ready for campus placements and internships. Practise with 1:1 mock interviews, learn from working professionals, and build your coding skills with year-wise problems, tests and an online compiler."),
+      p("Anobyt (anobyt.in) helps college students in India get ready for campus placements and internships. Practise with 1:1 mock interviews, learn from working professionals, and build your coding skills with coding problems, tests and an online compiler."),
       "<h2>What you can do on Anobyt</h2>",
       ul([
         `${a("/book", "Book a 1:1 mock interview or mentorship session")} matched to your domain: SDE, Data / AI, Product, Consulting and more.`,
-        `${a("/problems", "Practise coding by year")}, with free problems in every topic and an editor that checks your code.`,
+        `${a("/problems", "Solve coding problems")} in the browser, with submissions checked against test cases.`,
         `${a("/compiler", "Run code online")} in Python, JavaScript, Java, C and C++, with no sign-up.`,
-        `${a("/practice", "Take MCQ and coding tests")} with instant scores and explanations.`,
+        `${a("/tests", "Take timed tests")} and see your score, solutions and progress by topic.`,
         `${a("/companies", "Read company-wise hiring guides")}: rounds, topics to prepare and tips for ${COMPANIES.length}+ recruiters.`,
         `${a("/courses", "Follow learning tracks")} for every year of college, and the ${a("/placement", "placement guide")}.`,
         `${a("/colleges", "Colleges and placement cells")} can onboard a whole batch for tests, mock interviews and score cards.`,
@@ -154,12 +155,13 @@ function pages({ faqs, courses, events }) {
 
   add({
     path: "/colleges",
-    title: "For Colleges & Placement Cells: Bulk Onboarding",
-    description: "Onboard your college's students on Anobyt for proctored tests, 1:1 mock interviews and section-wise score cards. Upload a list; we create the logins.",
-    h1: "Anobyt for colleges and placement cells",
+    title: "Placement Preparation & Workshops for Colleges",
+    description: "Placement preparation for college students and workshops for colleges: coding problems, mock tests, DSA bootcamps, aptitude, mock interview drives and resume clinics.",
+    h1: "Get your campus placement ready",
     body: [
-      p("Placement cells and colleges can onboard a whole batch at once. Upload your student list and Anobyt creates logins, runs proctored MCQ and coding tests, schedules 1:1 mock interviews with trainers, and shares section-wise score cards."),
-      ul(["Bulk student onboarding with college ID logins", "Proctored tests with ranks and analytics", "Mock interviews with recordings and score cards", "Exportable reports for the placement cell"]),
+      p("Anobyt runs hands-on workshops for every year of college, planned around your placement calendar: a single session, a placement bootcamp or a semester programme, on campus or online."),
+      ul(["DSA bootcamp", "Placement aptitude", "Mock interview drive", "Resume and LinkedIn clinic", "Full-stack web in a day", "AI and ML hands-on", "Git, GitHub and open source", "Coding contests and CodeVita prep"].map(esc)),
+      p(`To book a workshop, send a request from this page or email ${EMAILS.join(" or ")}.`),
     ],
   });
 
@@ -173,22 +175,10 @@ function pages({ faqs, courses, events }) {
 
   add({
     path: "/problems",
-    title: "Coding Practice by Year",
-    description: "Year-wise coding practice for B.Tech students on Anobyt: free problems in every topic, premium problems with solutions, and an online editor that checks your code.",
-    h1: "Coding practice by year",
-    body: [p("Problems arranged by year of college and topic, from programming basics to data structures, algorithms and interview-level questions. Solve them in the browser and check your answer against test cases."), ul([1, 2, 3, 4].map((y) => a(`/problems/year/${y}`, `${["1st", "2nd", "3rd", "4th"][y - 1]} year problems`)))],
-  });
-  [1, 2, 3, 4].forEach((y) => {
-    const yr = ["1st", "2nd", "3rd", "4th"][y - 1];
-    add({
-      path: `/problems/year/${y}`,
-      title: `${yr} Year Coding Problems`,
-      description: `${yr} year coding practice on Anobyt: free and premium problems by topic, with an online editor that checks your code.`,
-      h1: `${yr} year coding problems`,
-      priority: "0.6",
-      body: [p(`Coding problems for ${yr} year students, grouped by topic, with sample tests and an editor that runs your code.`), p(a("/problems", "All years"))],
-      ld: [crumbs([["Coding practice", "/problems"], [`${yr} year`, `/problems/year/${y}`]])],
-    });
+    title: "Coding Problems",
+    description: "Coding problems on Anobyt, added and reviewed by the Anobyt team: solve them in the browser and get your submission checked against test cases.",
+    h1: "Coding problems",
+    body: [p("Pick a problem by difficulty or topic, write your solution in the browser editor, run it with your own input and submit it to be checked against hidden test cases. Your solved problems and submissions are saved to your account.")],
   });
 
   add({
@@ -201,20 +191,19 @@ function pages({ faqs, courses, events }) {
   });
 
   add({
-    path: "/practice",
+    path: "/tests",
     title: "Tests and Assessments",
-    description: "MCQ tests, coding assessments and Olympiad-style papers on Anobyt, with instant scoring, answers and explanations.",
+    description: "Timed tests on Anobyt for college, school and government exam preparation, with scores, solutions and performance by topic.",
     h1: "Tests and assessments",
-    body: [p("Practise with MCQ tests, coding assessments and Olympiad-style papers. Get your score instantly, with the correct answers and explanations.")],
+    body: [p("Take timed tests for your track. Your answers save as you go; after you submit you see your score, the solutions and how you are doing by subject and topic.")],
   });
 
   add({
-    path: "/tests",
-    title: "Create Tests for Your Students",
-    description: "Create proctored MCQ tests for your students on Anobyt, share one link and see every score, rank and analytics. For trainers and colleges.",
-    h1: "Create tests for your students",
-    priority: "0.5",
-    body: [p("Trainers and colleges can build proctored MCQ tests from a question bank, share one link with students, and see scores, ranks and analytics.")],
+    path: "/prepare",
+    title: "Prepare with Anobyt: School, College or Government Exams",
+    description: "Choose your track on Anobyt: coding and AI for school students, placement preparation for college students, or government exam preparation.",
+    h1: "Who are you?",
+    body: [ul([`${a("/junior", "School students")}: coding and AI workshops.`, `${a("/colleges", "College students")}: coding problems, tests, mock interviews and placement preparation.`, `${a(GOV_URL, "Government exam aspirants")}: exam guides, tests and preparation.`])],
   });
 
   add({
@@ -311,11 +300,11 @@ function pages({ faqs, courses, events }) {
   add({
     path: "/about",
     title: "About Anobyt and Contact Us",
-    description: "Anobyt helps college students prepare for placements with year-wise coding practice, courses, tests and mock interviews. Contact the Anobyt team.",
+    description: "Anobyt helps college students prepare for placements with coding problems, courses, tests and mock interviews. Contact the Anobyt team.",
     h1: "About Anobyt",
     priority: "0.8",
     body: [
-      p("Anobyt (anobyt.in) helps college students prepare for placements and internships with year-wise coding practice, learning modules, tests, company hiring guides and 1:1 mock interviews with working professionals. Colleges use Anobyt to run tests and mock interviews for whole batches, and Anobyt Junior brings coding and AI workshops to schools."),
+      p("Anobyt (anobyt.in) helps college students prepare for placements and internships with coding problems, learning modules, tests, company hiring guides and 1:1 mock interviews with working professionals. Colleges use Anobyt to run tests and mock interviews for whole batches, and Anobyt Junior brings coding and AI workshops to schools."),
       `<h2 id="contact">Contact us</h2>${p(`Email ${EMAILS.join(" or ")} for questions, feedback or partnerships.`)}`,
     ],
   });
@@ -337,28 +326,28 @@ function pages({ faqs, courses, events }) {
   add({
     path: "/government-exams",
     url: GOV_URL,
-    title: "Government Exam Preparation Cell for Colleges | Anobyt",
+    title: "Government Jobs, Results & Exam Preparation | Anobyt",
     description:
-      "Set up a Government Exam Preparation Cell at your college. Anobyt plans, runs or delivers coaching for SSC, Banking, Railways, UPSC, Defence, Police, Teaching and State exams.",
-    h1: "A government exam preparation cell for your campus",
+      "Latest government vacancies and results, plus preparation for SSC, Banking, Railways, UPSC and state exams: workshops, mock tests and mentorship from Anobyt.",
+    h1: "Latest government jobs and results",
     priority: "0.8",
     body: [
-      p("Anobyt sets up and runs structured coaching for SSC, Banking, Railways, UPSC, Defence, Police, Teaching and State exams. Experienced trainers, a fixed timetable and weekly mock tests, on your campus or online, in Hindi and English."),
+      p("Anobyt runs workshops for colleges, coaching institutes and study groups preparing for government exams: a single session, a crash course or an exam-season programme, on site or online."),
+      ul(["Quant shortcuts", "Reasoning in record time", "English that scores", "General awareness and current affairs", "Computer awareness", "Exam strategy and time plan", "Mock test day", "Interview and personality test"].map(esc)),
       `<h2>Exams covered</h2>${GOVT_EXAMS.map(([, title, desc, list]) => `<h3>${esc(title)}</h3>${p(`${desc} ${list.join(", ")}.`)}`).join("")}`,
-      `<h2>Ways to partner</h2>${ul(["Set up the cell: we design it, your team runs it.", "Set up and run the cell: our trainers teach every batch, with weekly mocks and monthly reports.", "Outsourced delivery: a fixed programme online, on campus or hybrid."].map(esc))}`,
-      `<h2>Questions colleges ask us</h2>${GOVT_FAQ.map(([q, ans]) => `<h3>${esc(q)}</h3>${p(ans)}`).join("")}`,
-      p(`To set up a cell, send an enquiry from this page or email ${EMAILS.join(" or ")}.`),
+      `<h2>Questions institutes ask us</h2>${GOVT_FAQ.map(([q, ans]) => `<h3>${esc(q)}</h3>${p(ans)}`).join("")}`,
+      p(`To book a workshop, send a request from this page or email ${EMAILS.join(" or ")}.`),
     ],
     ld: [faqLd(GOVT_FAQ.map(([q, ans]) => ({ q, a: ans })))],
   });
 
   add({
-    path: "/premium",
-    title: "Free and Premium Plans",
-    description: "What is free on Anobyt, what premium practice and premium membership include, prices and how access works.",
-    h1: "Free and premium plans",
+    path: "/pricing",
+    title: "Plans and Pricing",
+    description: "Compare Anobyt plans for school students, college students and government exam aspirants.",
+    h1: "Plans and pricing",
     priority: "0.6",
-    body: [p("Coding practice, the compiler and many courses are free. Premium unlocks premium problems with solutions, premium courses and more.")],
+    body: [p("Compare what each Anobyt plan includes for your track. Prices are shown on this page when a plan is available to buy.")],
   });
 
   return list;
@@ -432,7 +421,7 @@ function llms(list, faqs, full) {
   const lines = [
     `# ${NAME}`,
     "",
-    `> ${NAME} (anobyt.in) is an Indian ed-tech platform that helps college students get placement-ready: 1:1 mock interviews and mentorship with working professionals, year-wise coding practice with an online judge, a free online compiler, MCQ and coding tests, company-wise hiring guides and courses. Colleges and placement cells use it to onboard whole batches for proctored tests, mock interviews with trainers and section-wise score cards.`,
+    `> ${NAME} (anobyt.in) is an Indian ed-tech platform that helps college students get placement-ready: 1:1 mock interviews and mentorship with working professionals, coding problems with an online judge, a free online compiler, MCQ and coding tests, company-wise hiring guides and courses. Colleges and placement cells use it to onboard whole batches for proctored tests, mock interviews with trainers and section-wise score cards.`,
     "",
     `- Website: ${SITE}`,
     `- Contact: ${EMAILS.join(", ")}`,

@@ -4,6 +4,8 @@ import { CalendarCheck, FileText, MessageCircle, Video, Award, ClipboardCheck, U
 import { Head, CTA, Page } from "../components/ui";
 import { DOMAINS } from "../lib/domains";
 import { usePageSEO } from "../lib/seo";
+import { itemsOf, useData } from "../lib/data";
+import { useTrack } from "../lib/track";
 
 const FORMATS = [
   {
@@ -116,6 +118,8 @@ export default function Mentors() {
         </div>
       </section>
 
+      <LiveMentors />
+
       <Page>
         <Head eyebrow="Session formats" title="Choose how you want to prepare">
           Three ways to work with a mentor. Every session is 1:1, live and matched to your domain.
@@ -213,5 +217,41 @@ export default function Mentors() {
       </Page>
       <CTA title="Meet your mentor" text="Pick your domain and book a session. We confirm your slot on WhatsApp." />
     </>
+  );
+}
+
+/** Mentors from the data service (GET /mentors), for the picked track when there is one. */
+function LiveMentors() {
+  const track = useTrack();
+  const list = useData("/mentors", track ? { category: track.category } : undefined);
+  const items = itemsOf(list.data);
+  if (list.loading || list.error) return null;
+  return (
+    <section className="sec">
+      <div className="wrap">
+        <Head eyebrow="Our mentors" title={items.length ? "Meet the people who guide you" : "Mentors are joining"}>
+          {items.length ? "Working professionals who run your interviews, sessions and reviews." : "We are adding our mentors here. You can already book a session below."}
+        </Head>
+        {items.length > 0 && (
+          <div className="mentor-grid">
+            {items.map((m) => (
+              <div key={m.id} className="mentor-card">
+                <span className="mentor-av" aria-hidden="true">
+                  {(m.name || "?").trim()[0]}
+                </span>
+                <b>{m.name}</b>
+                {m.headline && <small>{m.headline}</small>}
+                {m.bio && <p>{m.bio}</p>}
+                <span className="mm-tags">
+                  {(m.expertise || []).slice(0, 4).map((x) => (
+                    <i key={x}>{x}</i>
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

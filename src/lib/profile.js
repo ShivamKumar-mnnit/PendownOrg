@@ -79,4 +79,4 @@ export function addRequest(user, kind, title, data) {
   return req;
 }
 
-export const REQUEST_KINDS = { school: "School workshop" };
+export const REQUEST_KINDS = { school: "School workshop", college: "College workshop", govt: "Government exam workshop" };

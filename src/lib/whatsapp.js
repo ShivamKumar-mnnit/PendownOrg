@@ -36,3 +36,10 @@ export function buildAdminWaLink(message) {
 export function openWhatsApp(link) {
   window.open(link, "_blank", "noopener,noreferrer");
 }
+
+// ---- E-mail, next to WhatsApp wherever people contact Anobyt ----
+
+export const CONTACT_EMAIL = "anobyt@anobyt.in";
+
+/** A mailto: link to Anobyt with subject and body filled in. */
+export const buildMailLink = (subject, body = "") => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

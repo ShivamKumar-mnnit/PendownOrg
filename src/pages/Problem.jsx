@@ -1,250 +1,285 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Copy, Lightbulb, Lock, ScrollText, Sparkles } from "lucide-react";
-import { Head, Page } from "../components/ui";
-import Solver from "../components/Solver";
-import RichText from "../components/RichText";
-import Upgrade from "../components/Upgrade";
-import { YEAR_NAMES, difficultyClass, formatsOf, fullDescription, samplesOf, useProblem } from "../lib/problemBank";
-import { syncSolved } from "../lib/account";
+import CodeMirror from "@uiw/react-codemirror";
+import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
+import { CheckCircle2, ChevronLeft, Play, Send, XCircle } from "lucide-react";
+import { Page } from "../components/ui";
+import { ErrorNote, Loading, Status } from "../components/DataState";
+import RunOutput from "../components/RunOutput";
+import RequireAuth from "../components/RequireAuth";
+import { runCode } from "../lib/compiler";
+import { LANGUAGES, getLanguage } from "../lib/editorLanguages";
+import { diffClass, fmtWhen, get, itemsOf, label, post, useData } from "../lib/data";
+import { useIsDark } from "../lib/useIsDark";
 import { usePageSEO } from "../lib/seo";
 
-/** Statement, input and output format, constraints and sample tests. */
-export function ProblemStatement({ p }) {
-  const f = formatsOf(p);
-  const samples = samplesOf(p);
+// One coding problem: statement on the left, editor on the right.
+// Run: the compiler (api.anobyt.in) with the student's own input.
+// Submit: POST /problems/{id}/submit, then GET /problems/submissions/{id} every 2 s until DONE.
+
+const draftKey = (id, lang) => `anobyt_draft_${id}_${lang}`;
+const readDraft = (id, lang) => {
+  try {
+    return localStorage.getItem(draftKey(id, lang));
+  } catch {
+    return null;
+  }
+};
+
+export default function Problem() {
+  return (
+    <RequireAuth>
+      <Solve />
+    </RequireAuth>
+  );
+}
+
+function Solve() {
+  const { id } = useParams();
+  const prob = useData(`/problems/${encodeURIComponent(id)}`);
+  usePageSEO({ title: prob.data?.title || "Coding problem", description: "Solve this coding problem on Anobyt.", path: `/problem/${id}`, noindex: true });
+
+  if (prob.loading && !prob.data) return <Page narrow={520}><Loading text="Loading the problem…" /></Page>;
+  if (prob.error)
+    return (
+      <Page narrow={620}>
+        <ErrorNote error={prob.error} onRetry={prob.reload} />
+        <Link className="linkish" to="/problems">
+          ← All problems
+        </Link>
+      </Page>
+    );
+  return <Workspace p={prob.data} />;
+}
+
+function Workspace({ p }) {
+  const isDark = useIsDark();
+  const langs = LANGUAGES.map((l) => l.id);
+  const [lang, setLang] = useState(() => Object.keys(p.starterCode || {}).find((l) => langs.includes(l)) || "python");
+  const starter = (l) => p.starterCode?.[l] ?? getLanguage(l).boilerplate;
+  const [code, setCode] = useState(() => readDraft(p.id, lang) ?? starter(lang));
+  const [stdin, setStdin] = useState(p.examples?.[0]?.input || "");
+  const [running, setRunning] = useState(false);
+  const [run, setRun] = useState(null);
+  const [runErr, setRunErr] = useState("");
+  const [sub, setSub] = useState(null);
+  const [subErr, setSubErr] = useState(null);
+  const [tab, setTab] = useState("statement");
+  const [bump, setBump] = useState(0);
+  const poll = useRef(null);
+  const language = getLanguage(lang);
+  const extensions = useMemo(() => [language.extension()], [language]);
+
+  useEffect(() => () => clearTimeout(poll.current), []);
+
+  function changeCode(v) {
+    setCode(v);
+    try {
+      localStorage.setItem(draftKey(p.id, lang), v);
+    } catch {
+      /* storage full or blocked */
+    }
+  }
+  function changeLang(l) {
+    setLang(l);
+    setCode(readDraft(p.id, l) ?? starter(l));
+  }
+
+  async function doRun() {
+    setRunning(true);
+    setRunErr("");
+    setRun(null);
+    try {
+      setRun(await runCode({ language: lang, code, stdin }));
+    } catch (e) {
+      setRunErr(e.message);
+    }
+    setRunning(false);
+  }
+
+  async function doSubmit() {
+    clearTimeout(poll.current);
+    setSubErr(null);
+    setTab("result");
+    try {
+      let s = await post(`/problems/${p.id}/submit`, { language: lang, code });
+      setSub(s);
+      const tick = async () => {
+        try {
+          s = await get(`/problems/submissions/${s.id}`);
+          setSub(s);
+          if (s.status === "DONE") return setBump((n) => n + 1);
+        } catch (e) {
+          if (e.status !== 0) return setSubErr(e);
+        }
+        poll.current = setTimeout(tick, 2000);
+      };
+      poll.current = setTimeout(tick, 2000);
+    } catch (e) {
+      setSubErr(e);
+    }
+  }
+
+  const judging = sub && sub.status !== "DONE";
+
+  return (
+    <div className="solve">
+      <section className="solve-left">
+        <Link className="linkish" to="/problems">
+          <ChevronLeft className="h-4 w-4" style={{ display: "inline", verticalAlign: -3 }} /> All problems
+        </Link>
+        <h1 style={{ fontSize: 26, margin: "10px 0 6px" }}>{p.title}</h1>
+        <div className="row" style={{ gap: 6, marginBottom: 12 }}>
+          <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span>
+          {(p.topics || []).map((t) => (
+            <span key={t} className="tag">
+              {t}
+            </span>
+          ))}
+          {p.solved && (
+            <span className="tag free">
+              <CheckCircle2 className="h-3.5 w-3.5" style={{ display: "inline", verticalAlign: -2 }} /> Solved
+            </span>
+          )}
+        </div>
+        <div className="seg tabs" role="tablist" style={{ marginBottom: 12 }}>
+          {[
+            ["statement", "Problem"],
+            ["result", "Result"],
+            ["history", "Submissions"],
+          ].map(([k, t]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+              {t}
+            </button>
+          ))}
+        </div>
+        {tab === "statement" && <Statement p={p} />}
+        {tab === "result" && <Verdict sub={sub} err={subErr} />}
+        {tab === "history" && <History key={bump} problemId={p.id} />}
+      </section>
+
+      <section className="solve-right">
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <select className="inp" style={{ width: "auto" }} value={lang} onChange={(e) => changeLang(e.target.value)} aria-label="Language">
+            {LANGUAGES.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="linkish" onClick={() => confirm("Reset to the starter code?") && changeCode(starter(lang))}>
+            Reset code
+          </button>
+        </div>
+        {lang === "java" && <p className="note" style={{ margin: "0 0 6px", fontSize: 12.5 }}>Java: the class must be called Main.</p>}
+        <div className="solve-editor">
+          <CodeMirror value={code} onChange={changeCode} extensions={extensions} theme={isDark ? githubDark : githubLight} height="100%" className="text-sm" />
+        </div>
+        <label className="lbl">
+          Custom input
+          <textarea className="inp mono" rows={3} value={stdin} onChange={(e) => setStdin(e.target.value)} />
+        </label>
+        <div className="row" style={{ marginTop: 10 }}>
+          <button type="button" className="btn ghost" disabled={running} onClick={doRun}>
+            <Play className="h-4 w-4" /> {running ? "Running…" : "Run"}
+          </button>
+          <button type="button" className="btn" disabled={judging || !code.trim()} onClick={doSubmit}>
+            <Send className="h-4 w-4" /> {judging ? "Judging…" : "Submit"}
+          </button>
+        </div>
+        <p className="note" style={{ fontSize: 12.5 }}>The whole site shares 20 runs a minute; with many students, results can take a little longer.</p>
+        {runErr && <p className="note bad">{runErr}</p>}
+        {run && <RunOutput result={run} language={lang} />}
+      </section>
+    </div>
+  );
+}
+
+function Statement({ p }) {
   return (
     <div className="statement">
-      <RichText text={fullDescription(p)} />
-      {f.input && (
+      <p style={{ whiteSpace: "pre-wrap" }}>{p.statement}</p>
+      {p.inputFormat && (
         <>
           <h4>Input format</h4>
-          <RichText text={f.input} />
+          <p style={{ whiteSpace: "pre-wrap" }}>{p.inputFormat}</p>
         </>
       )}
-      {f.output && (
+      {p.outputFormat && (
         <>
           <h4>Output format</h4>
-          <RichText text={f.output} />
+          <p style={{ whiteSpace: "pre-wrap" }}>{p.outputFormat}</p>
         </>
       )}
-      {f.constraints && (
+      {p.constraints && (
         <>
           <h4>Constraints</h4>
-          <RichText text={f.constraints} />
+          <p style={{ whiteSpace: "pre-wrap" }}>{p.constraints}</p>
         </>
       )}
-      {samples.map((s, i) => (
+      {(p.examples || []).map((s, i) => (
         <div key={i} className="sample">
-          <h4>Sample test case {i + 1}</h4>
+          <h4>Example {i + 1}</h4>
           <div className="sample-io">
             <div>
               <small>Input</small>
               <pre>{s.input || " "}</pre>
             </div>
             <div>
-              <small>{p.kind === "stdio" ? "Output" : "Returns"}</small>
+              <small>Output</small>
               <pre>{s.output || " "}</pre>
             </div>
           </div>
         </div>
       ))}
-      {p.kind === "stdio" && p.caseCount > 0 && <p className="note">Submit also runs {p.caseCount} hidden test case{p.caseCount > 1 ? "s" : ""}.</p>}
-      {p.kind === "function" && p.tests?.length > 2 && <p className="note">Submit checks all {p.tests.length} test cases.</p>}
+      {p.authorName && <p className="note" style={{ fontSize: 13 }}>Added by {p.authorName}</p>}
     </div>
   );
 }
 
-const SOLUTION_NOTE = {
-  hide: (y) => `In ${y} you write your own solutions, so the full solution isn't shown. Use the hints and the sample tests, then submit to check your answer.`,
-  solved: () => "The full solution opens here once you submit a correct answer.",
-  premium: () => "Full solutions for this year are part of premium practice.",
-};
-
-function Hints({ p }) {
-  const [shown, setShown] = useState(0);
-  if (!p.hintCount) return <p className="note">There are no hints for this problem.</p>;
-  if (!p.hints.length) return <p className="note">{p.hintMode === "premium" ? "Hints for this year are part of premium practice." : "Hints are switched off for this problem."}</p>;
-  return (
-    <div className="hints">
-      {p.hints.slice(0, shown).map((h, i) => (
-        <div key={i} className="hint">
-          <b>Hint {i + 1}</b>
-          <RichText text={h} />
-        </div>
-      ))}
-      {shown < p.hints.length && (
-        <button type="button" className="btn ghost" onClick={() => setShown(shown + 1)}>
-          <Lightbulb className="h-4 w-4" /> Show hint {shown + 1} of {p.hints.length}
-        </button>
-      )}
-    </div>
-  );
-}
-
-function Solution({ p, plan, unlocked }) {
-  const [copied, setCopied] = useState(false);
-  if (!p.solution)
+function Verdict({ sub, err }) {
+  if (err) return <ErrorNote error={err} />;
+  if (!sub) return <p className="note">Submit your code to check it against the hidden test cases.</p>;
+  if (sub.status !== "DONE")
     return (
+      <div className="verdict-box">
+        <Status value={sub.status} /> <span className="note">Checking your code… this page updates by itself.</span>
+      </div>
+    );
+  const ok = sub.verdict === "ACCEPTED";
+  return (
+    <div className={`verdict-box ${ok ? "good" : "bad"}`}>
+      {ok ? <CheckCircle2 className="h-6 w-6" /> : <XCircle className="h-6 w-6" />}
       <div>
-        <p className="note">{p.hasSolution ? SOLUTION_NOTE[p.solutionMode]?.(YEAR_NAMES[p.year]) || "The solution isn't shown for this problem." : "There's no written solution for this problem yet."}</p>
-        {p.hasSolution && p.solutionMode === "premium" && !unlocked && <Upgrade plan={plan} compact title="See full solutions" />}
+        <b>{label(sub.verdict)}</b>
+        <span>
+          {sub.passedTests}/{sub.totalTests} tests passed
+          {typeof sub.maxTimeMs === "number" ? ` · ${sub.maxTimeMs} ms` : ""}
+        </span>
       </div>
-    );
-  return (
-    <div className="solution">
-      <div className="split-head" style={{ margin: "0 0 8px" }}>
-        <b>Reference solution (JavaScript)</b>
-        <button
-          type="button"
-          className="ib"
-          title="Copy code"
-          onClick={() => navigator.clipboard?.writeText(p.solution.code).then(() => setCopied(true))}
-        >
-          <Copy className="h-4 w-4" />
-        </button>
-      </div>
-      {copied && <small className="note ok">Copied.</small>}
-      <pre className="code-block">{p.solution.code}</pre>
-      {p.solution.explanation && (
-        <>
-          <h4>How it works</h4>
-          <RichText text={p.solution.explanation} />
-        </>
-      )}
-      <p className="note">Try writing it yourself first. Reading a solution helps most after an honest attempt.</p>
     </div>
   );
 }
 
-function Locked({ d }) {
-  const p = d.item;
+function History({ problemId }) {
+  const list = useData("/problems/submissions", { problemId, size: 20 });
+  const items = itemsOf(list.data);
+  if (list.loading && !list.data) return <Loading />;
+  if (list.error) return <ErrorNote error={list.error} onRetry={list.reload} />;
+  if (!items.length) return <p className="note">No submissions yet.</p>;
   return (
-    <Page>
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <Link to="/problems">Practice</Link>
-        <ChevronRight className="h-4 w-4" />
-        <Link to={`/problems/year/${p.year}`}>{YEAR_NAMES[p.year]}</Link>
-        <ChevronRight className="h-4 w-4" />
-        <span>{p.title}</span>
-      </nav>
-      <div className="locked-problem">
-        <div className="locked-card">
-          <div className="meta" style={{ justifyContent: "flex-start", gap: 10 }}>
-            <span className={`tag ${difficultyClass(p.difficulty)}`}>{p.difficulty}</span>
-            <span className="badge prem">
-              <Lock className="h-3 w-3" /> PREMIUM
-            </span>
-            <small>{p.topic}</small>
-          </div>
-          <h1>{p.title}</h1>
-          <p className="teaser">{p.teaser}…</p>
-          <div className="locked-fade" aria-hidden="true" />
-          <p className="note">
-            This is a premium problem. The full statement, test cases, editor{p.year === 1 ? " and solution" : ""} open once you unlock premium practice.
-          </p>
-          <Link to={`/problems/year/${p.year}`} className="btn ghost">
-            <ChevronLeft className="h-4 w-4" /> Back to free {YEAR_NAMES[p.year]} problems
-          </Link>
-        </div>
-        <Upgrade plan={d.plan} title="Unlock this problem and every premium problem" text={d.signedIn ? "Pay once and every premium problem opens on your account straight away." : "Sign in (or create a free account), then pay once. Premium problems open on your account straight away."} />
-      </div>
-    </Page>
-  );
-}
-
-export default function Problem() {
-  const { id } = useParams();
-  const [bump, setBump] = useState(0);
-  const { data, error, loading } = useProblem(id, bump);
-  const [tab, setTab] = useState("problem");
-  const p = data?.item;
-
-  usePageSEO({
-    title: p ? p.title : "Problem",
-    description: p ? String(p.description || p.teaser || "").slice(0, 150) : "Pick a problem from the list.",
-    path: `/problem/${id}`,
-  });
-
-  if (!data) {
-    if (loading) return <Page narrow={620}><p className="note">Loading the problem…</p></Page>;
-    return (
-      <Page>
-        <Head title="Problem not found">{error && !/not found/i.test(error) ? error : "Pick a problem from the list."}</Head>
-        <Link className="btn" to="/problems">
-          View problems
-        </Link>
-      </Page>
-    );
-  }
-  if (data.locked) return <Locked d={data} />;
-
-  async function solvedNow() {
-    // Saved progress can open a solution that waits for a correct answer.
-    if (p.solutionMode === "solved" && !p.solution) {
-      await syncSolved([p.id]);
-      setBump((n) => n + 1);
-    }
-  }
-
-  const tabs = [
-    ["problem", "Problem", ScrollText],
-    ["hints", `Hints${p.hintCount ? ` (${p.hintCount})` : ""}`, Lightbulb],
-    ["solution", "Solution", Sparkles],
-  ];
-
-  return (
-    <section className="page problem-page">
-      <div className="wrap">
-        <nav className="crumbs" aria-label="Breadcrumb">
-          <Link to="/problems">Practice</Link>
-          <ChevronRight className="h-4 w-4" />
-          <Link to={`/problems/year/${p.year}`}>{YEAR_NAMES[p.year]}</Link>
-          <ChevronRight className="h-4 w-4" />
-          <Link to={`/problems/year/${p.year}#${p.book || ""}`}>{p.topic}</Link>
-        </nav>
-        <div className="problem-top">
-          <div>
-            <h1>{p.title}</h1>
-            <div className="meta" style={{ justifyContent: "flex-start", gap: 10 }}>
-              <span className={`tag ${difficultyClass(p.difficulty)}`}>{p.difficulty}</span>
-              {p.access === "free" ? <span className="badge free">FREE</span> : <span className="badge prem">PREMIUM</span>}
-              <small>{p.kind === "stdio" ? "Input / output" : "Function"}</small>
-            </div>
-          </div>
-          <div className="row">
-            {data.prev && (
-              <Link className="btn ghost" to={`/problem/${data.prev.id}`} title={data.prev.title}>
-                <ChevronLeft className="h-4 w-4" /> Previous
-              </Link>
-            )}
-            {data.next && (
-              <Link className="btn ghost" to={`/problem/${data.next.id}`} title={data.next.title}>
-                Next <ChevronRight className="h-4 w-4" />
-              </Link>
-            )}
-          </div>
-        </div>
-
-        <div className="problem-split">
-          <div className="panel problem-left">
-            <div className="ptabs" role="tablist">
-              {tabs.map(([k, l, Icon]) => (
-                <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-                  <Icon className="h-4 w-4" /> {l}
-                  {k === "solution" && !p.solution && <Lock className="h-3 w-3" />}
-                </button>
-              ))}
-            </div>
-            {tab === "problem" && <ProblemStatement p={p} />}
-            {tab === "hints" && <Hints key={p.id} p={p} />}
-            {tab === "solution" && <Solution p={p} plan={data.plan} unlocked={data.unlocked} />}
-          </div>
-          <div className="panel problem-right">
-            <Solver key={p.id} p={p} onSolved={solvedNow} />
-          </div>
-        </div>
-      </div>
-    </section>
+    <ul className="mini">
+      {items.map((s) => (
+        <li key={s.id} className="mini-row">
+          <span>
+            <b>{s.status === "DONE" ? label(s.verdict) : label(s.status)}</b>
+            <small>
+              {getLanguage(s.language).label} · {s.passedTests}/{s.totalTests} tests · {fmtWhen(s.createdAt)}
+            </small>
+          </span>
+          <Status value={s.status === "DONE" ? s.verdict : s.status} />
+        </li>
+      ))}
+    </ul>
   );
 }

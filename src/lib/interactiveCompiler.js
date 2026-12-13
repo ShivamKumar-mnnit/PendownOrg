@@ -16,7 +16,7 @@
 // WebSocket handshake, so the backend takes it as a query param instead.
 
 const WS_HOST = "api.anobyt.in";
-const WS_AUTH_TOKEN = "anVzdGZrb2Zm";
+const WS_AUTH_TOKEN = import.meta.env?.VITE_COMPILER_KEY || "";
 
 function getWsUrl() {
   return `wss://${WS_HOST}/ws/execute?apiKey=${WS_AUTH_TOKEN}`;

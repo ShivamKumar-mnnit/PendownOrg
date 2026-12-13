@@ -20,7 +20,7 @@ const json = (body, status = 200) => Response.json(body, { status, headers: { "C
 
 // Which handler serves which paths (the same split as the Netlify functions' config.path).
 const ACCOUNTS = [/^\/api\/(auth|pay|manage|workspace)\//];
-const CONTENT = [/^\/api\/(content|events|premium)\//, /^\/api\/(leads|codes|problems|practice)(\/|$)/];
+const CONTENT = [/^\/api\/(content|events|premium)\//, /^\/api\/(leads|codes)(\/|$)/];
 const TESTS = [/^\/api\/tests(\/|$)/, /^\/api\/admin\/login$/];
 const matches = (rules, path) => rules.some((r) => r.test(path));
 

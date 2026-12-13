@@ -20,11 +20,13 @@ const Companies = lazy(() => import("./pages/Companies"));
 const CompanyDetail = lazy(() => import("./pages/CompanyDetail"));
 const Courses = lazy(() => import("./pages/Courses"));
 const Placement = lazy(() => import("./pages/Placement"));
-const PracticeTests = lazy(() => import("./pages/PracticeTests"));
-const TakeTest = lazy(() => import("./pages/TakeTest"));
-const CreateTest = lazy(() => import("./pages/CreateTest"));
 const Problems = lazy(() => import("./pages/Problems"));
 const Problem = lazy(() => import("./pages/Problem"));
+const Prepare = lazy(() => import("./pages/Prepare"));
+const Pricing = lazy(() => import("./pages/Pricing"));
+const Tests = lazy(() => import("./pages/Tests"));
+const TestAttempt = lazy(() => import("./pages/TestAttempt"));
+const Mentor = lazy(() => import("./pages/Mentor"));
 const Talks = lazy(() => import("./pages/Talks"));
 const Faq = lazy(() => import("./pages/Faq"));
 const About = lazy(() => import("./pages/About"));
@@ -36,14 +38,7 @@ const EventDetail = lazy(() => import("./pages/EventDetail"));
 // Loaded on demand: only students taking a server-hosted test need it.
 const Assessment = lazy(() => import("./pages/Assessment"));
 const Account = lazy(() => import("./pages/Account"));
-const Premium = lazy(() => import("./pages/Premium"));
 const Lesson = lazy(() => import("./pages/Lesson"));
-const YearPractice = lazy(() => import("./pages/YearPractice"));
-const Workspace = lazy(() => import("./pages/Workspace"));
-const Exam = lazy(() => import("./pages/Exam"));
-const ExamResult = lazy(() => import("./pages/Exam").then((m) => ({ default: m.Result })));
-const Trainer = lazy(() => import("./pages/Trainer"));
-const InterviewReport = lazy(() => import("./pages/InterviewReport"));
 const Login = lazy(() => import("./pages/Login"));
 const CodevitaHub = lazy(() => import("./pages/codevita/Hub"));
 const CodevitaArena = lazy(() => import("./pages/codevita/Arena"));
@@ -89,14 +84,7 @@ export default function App() {
           {/* Links from emails of the old sign-in system. */}
           <Route path="/verify-email" element={<Navigate to="/login" replace />} />
           <Route path="/reset-password" element={<Navigate to="/forgot-password" replace />} />
-          <Route path="/exam/:testId" element={lazyPage(<Exam />)} />
-          <Route path="/t/:slug" element={lazyPage(<Exam />)} />
-          <Route path="/results/:attemptId" element={lazyPage(<ExamResult />)} />
-          <Route path="/premium" element={lazyPage(<Premium />)} />
-          <Route path="/workspace" element={lazyPage(<Workspace />)} />
           <Route path="/placement" element={lazyPage(<Placement />)} />
-          <Route path="/practice" element={lazyPage(<PracticeTests />)} />
-          <Route path="/take" element={lazyPage(<TakeTest />)} />
           <Route
             path="/assessment/:id"
             element={
@@ -105,15 +93,23 @@ export default function App() {
               </Suspense>
             }
           />
-          <Route path="/tests" element={lazyPage(<CreateTest />)} />
+          <Route path="/prepare" element={lazyPage(<Prepare />)} />
+          <Route path="/pricing" element={lazyPage(<Pricing />)} />
+          <Route path="/tests" element={lazyPage(<Tests />)} />
+          <Route path="/tests/:id" element={lazyPage(<TestAttempt />)} />
+          <Route path="/tests/result/:attemptId" element={lazyPage(<TestAttempt resultOnly />)} />
+          <Route path="/mentor" element={lazyPage(<Mentor />)} />
+          {/* Pages that moved when the site switched to data.anobyt.in. */}
+          <Route path="/premium" element={<Navigate to="/pricing" replace />} />
+          <Route path="/practice" element={<Navigate to="/tests" replace />} />
+          <Route path="/problems/*" element={<Navigate to="/problems" replace />} />
+          <Route path="/trainer" element={<Navigate to="/admin" replace />} />
+          <Route path="/workspace" element={<Navigate to="/admin" replace />} />
+          <Route path="/college" element={<Navigate to="/colleges" replace />} />
           <Route path="/problems" element={lazyPage(<Problems />)} />
-          <Route path="/problems/:bookId" element={lazyPage(<Problems />)} />
-          <Route path="/problems/year/:year" element={lazyPage(<YearPractice />)} />
           <Route path="/problem/:id" element={lazyPage(<Problem />)} />
           {/* The dashboard became the account page. */}
           <Route path="/dashboard" element={<Navigate to="/account" replace />} />
-          <Route path="/trainer" element={lazyPage(<Trainer />)} />
-          <Route path="/interview-report/:id" element={lazyPage(<InterviewReport />)} />
           <Route path="/talks" element={lazyPage(<Talks />)} />
           <Route path="/talks/:id" element={lazyPage(<EventDetail />)} />
           <Route path="/faq" element={lazyPage(<Faq />)} />

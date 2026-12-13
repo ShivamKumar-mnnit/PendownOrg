@@ -1,516 +1,515 @@
-import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
-import {
-  ArrowRight,
-  BarChart3,
-  BookOpenCheck,
-  CalendarClock,
-  Check,
-  ClipboardList,
-  FileCheck2,
-  GraduationCap,
-  Handshake,
-  Languages,
-  Layers,
-  Newspaper,
-  School,
-  Settings2,
-  ShieldCheck,
-  Timer,
-  UserCheck,
-  Users,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Award, Bell, BookOpen, Briefcase, CalendarDays, ClipboardCheck, ExternalLink, Timer, Users } from "lucide-react";
 import WhatsAppIcon from "../components/WhatsAppIcon";
-import { call } from "../lib/testsApi";
-import { buildAdminWaLink } from "../lib/whatsapp";
+import { WorkshopBooking } from "../components/WorkshopKit";
+import { CONTACT_EMAIL, buildAdminWaLink, buildMailLink } from "../lib/whatsapp";
+import { fmtDay, itemsOf, useData } from "../lib/data";
 import { usePageSEO } from "../lib/seo";
 import { GOVT_EXAMS, GOVT_FAQ, GOV_URL } from "../lib/govExams";
-import "./govt-exams.css";
 
-const MODELS = [
-  [Settings2, "Set up the cell", "We design it, your team runs it.", ["Interest survey and exam mapping", "Batch plan and timetable", "Syllabus, study plan and test calendar", "Training for your faculty coordinators"]],
-  [Users, "Set up and run the cell", "One partner for everything, on your campus.", ["Everything in set up", "Our trainers teach every batch", "Weekly mocks, doubt sessions and mentoring", "Monthly report to management"], true],
-  [Handshake, "Outsourced delivery", "We deliver a fixed programme for your students.", ["Online, on campus or hybrid", "Fixed-length programmes by exam", "Test series and current affairs only, if you prefer", "Clear per-student or per-batch pricing"]],
-];
+// Government exam page: a plain notice board (latest updates, jobs, results) first, then
+// what Anobyt provides for preparation, a practice round and the workshop booking form.
 
-const STEPS = [
-  ["Interest survey", "We find out which exams your students want and where each student stands today."],
-  ["Batch plan", "Students are grouped by exam and level, with a timetable that fits around their classes."],
-  ["Teaching", "Trainers cover Quant, Reasoning, English, General Awareness and exam-specific subjects."],
-  ["Test and review", "Weekly mocks, doubt sessions and a progress report for every student and for management."],
-];
+/** Items published in the last 72 hours are "latest" (from the source's publication date). */
+const LATEST_HOURS = 72;
 
-const INCLUDES = [
-  [BookOpenCheck, "Full syllabus coverage", "Prelims, Mains, interview and physical or skill tests where the exam has them."],
-  [Timer, "Mock tests and analysis", "Timed tests in the real exam pattern, with a score breakdown by topic."],
-  [Newspaper, "Current affairs", "Daily and monthly updates with practice questions."],
-  [UserCheck, "Mentor support", "Each student has a mentor who tracks attendance, scores and goals."],
-  [Languages, "Hindi and English", "Classes and material in the medium your students are comfortable with."],
-  [ClipboardList, "Study material", "Notes, formula sheets, previous papers and topic-wise practice sets."],
-];
+const FEEDS = {
+  latest: ["/government/latest-updates"],
+  jobs: ["/government/jobs", { size: 50 }],
+  results: ["/government/results", { size: 20 }],
+};
 
-const COLLEGE_GETS = [
-  [BarChart3, "Reports for management", "Attendance, mock scores and progress by batch, shared every month."],
-  [Layers, "One online panel", "Students take tests in Anobyt's test engine and your coordinators see results in the college panel."],
-  [CalendarClock, "Fits your academic calendar", "Classes run in free periods, evenings or weekends, around your exams."],
-  [ShieldCheck, "No setup burden", "We handle trainers, content and tests. You provide rooms and a coordinator."],
-];
+/** Jobs and results from the data service, which imports them every night at 12:00 AM IST. */
+function useGovFeed(kind) {
+  const { data, loading, error } = useData(...FEEDS[kind]);
+  return { items: itemsOf(data), loading, error };
+}
 
-const WEEK = [
-  ["Mon", "Quantitative aptitude"],
-  ["Tue", "Reasoning"],
-  ["Wed", "English and comprehension"],
-  ["Thu", "General awareness and current affairs"],
-  ["Fri", "Exam-specific subject"],
-  ["Sat", "Full mock test and review"],
-];
+/** Unknown publication dates are never "new": the scraper's discovery time doesn't count. */
+const isLatest = (ts) => !!ts && Date.now() - new Date(ts).getTime() < LATEST_HOURS * 36e5;
 
-const ROLES = ["Director or principal", "Career services or placement cell", "Group or trust management", "Faculty member", "Student", "Other"];
-const MODES = ["On campus", "Online", "Hybrid", "Not sure yet"];
-const COUNTS = ["Under 100", "100 to 300", "300 to 700", "700 to 1,500", "Over 1,500"];
-const EMPTY = { name: "", phone: "", email: "", college: "", city: "", role: ROLES[0], count: "", exams: [], model: "", mode: MODES[0], message: "", website: "" };
+/** One line of details per record, from the fields the spec lists. */
+function details(kind, it) {
+  if (kind === "results") return [it.organization, it.examinationName, it.examinationStage, it.publishedAt && `Declared ${fmtDay(it.publishedAt)}`];
+  return [
+    it.organization,
+    it.numberOfVacancies && `${it.numberOfVacancies} posts`,
+    it.qualification,
+    it.applicationLastDate && `Last date ${fmtDay(it.applicationLastDate)}`,
+  ];
+}
+const linkOf = (kind, it) => (kind === "results" ? it.officialResultUrl : it.officialNotificationUrl) || it.sourceUrl;
 
-const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+const time = (d) => (d ? new Date(d).getTime() : NaN);
+const startOfToday = () => new Date().setHours(0, 0, 0, 0);
 
-function Exams() {
-  const [cat, setCat] = useState("All");
-  const shown = GOVT_EXAMS.filter(([c]) => cat === "All" || c === cat);
+/** Forms still open or opening soon, closest deadline first. */
+function openForms(jobs) {
+  const today = startOfToday();
+  return jobs
+    .filter((j) => j.applicationStatus !== "CLOSED" && !(time(j.applicationLastDate) < today))
+    .filter((j) => j.applicationStatus === "OPEN" || j.applicationStatus === "UPCOMING" || time(j.applicationLastDate) >= today)
+    .sort((a, b) => (time(a.applicationLastDate) || Infinity) - (time(b.applicationLastDate) || Infinity));
+}
+
+/** Newest results first. */
+const newestResults = (results) => [...results].sort((a, b) => (time(b.publishedAt) || 0) - (time(a.publishedAt) || 0));
+
+function formLine(j) {
+  const begins = time(j.applicationStartDate) > Date.now() || j.applicationStatus === "UPCOMING";
+  const start = begins ? (j.applicationStartDate ? `applications begin ${fmtDay(j.applicationStartDate)}` : "applications open soon") : "applications open";
+  return [j.title, start, j.applicationLastDate && `last date ${fmtDay(j.applicationLastDate)}`].filter(Boolean).join(" · ");
+}
+const resultLine = (r) => `${r.title}: result out${r.publishedAt ? ` (${fmtDay(r.publishedAt)})` : ""}`;
+
+/** One running news line under the navbar. Pauses on hover; static for reduced motion. */
+function Ticker({ label, tone, items, line, kind, feed, empty }) {
+  const list = items.slice(0, 15);
+  const run = (copy) => (
+    <div aria-hidden={copy || undefined}>
+      {list.map((it) => (
+        <a key={it.id || it.title} href={linkOf(kind, it)} target="_blank" rel="noopener noreferrer" tabIndex={copy ? -1 : undefined}>
+          {isLatest(it.publishedAt) && <span className="gv-new">NEW</span>}
+          {line(it)}
+        </a>
+      ))}
+    </div>
+  );
   return (
-    <>
-      <div className="gx-tabs" role="group" aria-label="Exam category">
-        {["All", ...GOVT_EXAMS.map(([c]) => c)].map((c) => (
-          <button key={c} type="button" className={`chip${cat === c ? " on" : ""}`} aria-pressed={cat === c} onClick={() => setCat(c)}>
-            {c}
-          </button>
-        ))}
+    <div className={`gv-tick ${tone}`}>
+      <b>{label}</b>
+      <div className="gv-tick-run">
+        {list.length ? (
+          <div className="gv-tick-track" style={{ animationDuration: `${Math.max(30, list.length * 9)}s` }}>
+            {run(false)}
+            {run(true)}
+          </div>
+        ) : (
+          <span className="gv-tick-empty">{feed.loading ? "Loading…" : feed.error ? "Couldn't load the latest list." : empty}</span>
+        )}
       </div>
-      <div className="gx-exams">
-        {shown.map(([c, title, desc, list]) => (
-          <article className="card gx-exam" key={c}>
-            <span className="tag">{c}</span>
-            <h3>{title}</h3>
-            <p>{desc}</p>
-            <ul>
-              {list.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          </article>
-        ))}
-      </div>
-    </>
+    </div>
   );
 }
 
-/** Enquiry form. Requests land in the admin Inbox as "Govt exams". */
-function EnquiryForm() {
-  const [form, setForm] = useState(EMPTY);
-  const [errors, setErrors] = useState({});
-  const [state, setState] = useState({ busy: false, done: false, err: "" });
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const toggleExam = (c) => setForm((f) => ({ ...f, exams: f.exams.includes(c) ? f.exams.filter((x) => x !== c) : [...f.exams, c] }));
+function NoticeBoard({ id, kind, icon: Icon, title, empty, wide, feed }) {
+  const { items, loading, error } = feed;
+  return (
+    <section className={`gv-board${wide ? " wide" : ""}`} id={id} aria-labelledby={`${id}-h`}>
+      <header>
+        <Icon className="h-4 w-4" />
+        <h2 id={`${id}-h`}>{title}</h2>
+      </header>
+      {items.length ? (
+        <ul>
+          {items.map((it) => {
+            const k = it.kind || kind; // "latest" mixes jobs and results
+            return (
+              <li key={it.id || it.title}>
+                {kind === "latest" && <span className="gv-kind">{k === "results" ? "Result" : "Job"}</span>}
+                <a href={linkOf(k, it)} target="_blank" rel="noopener noreferrer">
+                  {it.title}
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                {isLatest(it.publishedAt) && <span className="gv-new">NEW</span>}
+                <small>{details(k, it).filter(Boolean).join(" · ")}</small>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="gv-empty">
+          <b>{loading ? "Loading…" : error ? "Couldn't load this list" : "Nothing new right now"}</b>
+          <span>{error ? error.message : empty}</span>
+        </div>
+      )}
+    </section>
+  );
+}
 
-  async function send(e) {
-    e.preventDefault();
-    const next = {};
-    if (!form.name.trim()) next.name = "Enter your name.";
-    if (!form.college.trim()) next.college = "Enter the college, university or group name.";
-    if (!form.phone.trim() && !form.email.trim()) next.phone = "Add a phone number or an email.";
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = "Enter a valid email or leave it empty.";
-    setErrors(next);
-    if (Object.keys(next).length) return;
-    setState({ busy: true, done: false, err: "" });
-    try {
-      await call("/api/leads", {
-        method: "POST",
-        body: {
-          kind: "govt",
-          name: form.name.trim(),
-          phone: form.phone.trim(),
-          email: form.email.trim(),
-          website: form.website,
-          data: {
-            college: form.college.trim(),
-            city: form.city.trim(),
-            role: form.role,
-            students: form.count || "Not specified",
-            exams: form.exams.length ? form.exams.join(", ") : "Not sure yet",
-            model: form.model || "Not sure yet",
-            mode: form.mode,
-            message: form.message.trim(),
-          },
-        },
-      });
-      setState({ busy: false, done: true, err: "" });
-    } catch (x) {
-      setState({ busy: false, done: false, err: x.message || "Couldn't send. Please message us on WhatsApp instead." });
+// What Anobyt provides: icon, title, text, link.
+const PROVIDE = [
+  [Users, "Workshops for your institute", "Quant, reasoning, English, current affairs and interview practice, on site or online.", "#book-workshop"],
+  [ClipboardCheck, "Mock tests", "Timed tests with scores, solutions and topic-wise progress.", "/tests"],
+  [Timer, "Speed practice", "A quick maths round to test how fast you solve.", "#practice"],
+  [BookOpen, "Mentorship", "Guidance from people who have cleared these exams.", "/mentors"],
+  [CalendarDays, "A study plan", "A week-by-week plan up to your exam date, with every workshop.", "#book-workshop"],
+];
+
+// Workshop topics: id, title, text.
+const TOPICS = [
+  ["quant", "Quant shortcuts", "Percentages, ratios, speed maths and data interpretation."],
+  ["reasoning", "Reasoning", "Puzzles, seating, coding-decoding and syllogisms."],
+  ["english", "English", "Grammar, error spotting, vocabulary and comprehension."],
+  ["ga", "General awareness", "Static GK and current affairs, the smart way."],
+  ["computer", "Computer awareness", "Basics, MS Office and internet questions."],
+  ["strategy", "Exam strategy", "Attempt order, time plan and avoiding negative marking."],
+  ["mock", "Mock test day", "A full timed mock with section-wise analysis."],
+  ["interview", "Interview practice", "Mock interviews with feedback."],
+];
+const topic = Object.fromEntries(TOPICS.map((t) => [t[0], t]));
+
+// Exam groups: label, what decides it, topic ids.
+const EXAMS = [
+  ["SSC", "CGL, CHSL, MTS and GD: speed in quant and English decides the cut-off.", ["quant", "english", "reasoning", "mock"]],
+  ["Banking", "IBPS, SBI and RBI: reasoning puzzles, data interpretation and computer awareness.", ["reasoning", "quant", "computer", "interview"]],
+  ["Railways", "NTPC, Group D and ALP: maths, reasoning and general science in a tight time limit.", ["quant", "reasoning", "ga", "mock"]],
+  ["UPSC / PSC", "Prelims, Mains and the interview: current affairs, strategy and personality.", ["ga", "strategy", "interview", "mock"]],
+];
+
+const FORMATS = [
+  ["Single workshop", "3 to 4 hours", "One section for one batch."],
+  ["Crash course", "3 to 7 days", "All sections, ending in a full mock test."],
+  ["Exam-season programme", "8 to 16 weeks", "Weekly classes and regular mocks up to the exam."],
+];
+
+function ExamPicker() {
+  const [active, setActive] = useState(0);
+  const [name, text, ids] = EXAMS[active];
+  return (
+    <div className="panel gv-picker">
+      <div className="seg" role="tablist" aria-label="Exam">
+        {EXAMS.map(([n], i) => (
+          <button key={n} type="button" role="tab" aria-selected={i === active} className={i === active ? "on" : ""} onClick={() => setActive(i)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <p className="gv-picker-text">
+        <b>{name}.</b> {text}
+      </p>
+      <ol className="gv-topics">
+        {ids.map((id) => (
+          <li key={id}>
+            <b>{topic[id][1]}</b>
+            <span>{topic[id][2]}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+const SPRINT_SECONDS = 30;
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+/** A random mental-maths question of the kind quant sections are full of. */
+function question() {
+  switch (rnd(0, 4)) {
+    case 0: {
+      const p = [10, 20, 25, 50, 15][rnd(0, 4)];
+      const n = rnd(2, 20) * 20;
+      return [`${p}% of ${n}`, (p * n) / 100];
+    }
+    case 1: {
+      const n = rnd(11, 25);
+      return [`${n}²`, n * n];
+    }
+    case 2: {
+      const a = rnd(12, 49);
+      const b = rnd(3, 9);
+      return [`${a} × ${b}`, a * b];
+    }
+    case 3: {
+      const b = rnd(3, 12);
+      const q = rnd(6, 25);
+      return [`${b * q} ÷ ${b}`, q];
+    }
+    default: {
+      const a = rnd(120, 480);
+      const b = rnd(35, 99);
+      return [`${a} − ${b}`, a - b];
     }
   }
+}
 
-  if (state.done) {
-    const wa = buildAdminWaLink(`Hi Anobyt! I just sent an enquiry about a Government Exam Preparation Cell for ${form.college}. Contact: ${form.name}, ${form.phone || form.email}.`);
-    return (
-      <div className="panel gx-form gx-done">
-        <span className="gx-done-ic">
-          <Check className="h-6 w-6" />
-        </span>
-        <h3>Enquiry received</h3>
-        <p>Thanks, {form.name.split(" ")[0]}. We'll contact you within two working days with a plan for {form.college}.</p>
-        <div className="row" style={{ justifyContent: "center" }}>
-          <a className="btn" href={wa} target="_blank" rel="noopener noreferrer">
-            <WhatsAppIcon className="h-4 w-4" /> Also message us on WhatsApp
-          </a>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              setForm(EMPTY);
-              setState({ busy: false, done: false, err: "" });
-            }}
-          >
-            Send another enquiry
-          </button>
-        </div>
-      </div>
-    );
+/** Speed maths: as many quick sums as possible in 30 seconds. */
+function SpeedPractice() {
+  const [phase, setPhase] = useState("ready"); // ready | play | over
+  const [q, setQ] = useState(() => question());
+  const [answer, setAnswer] = useState("");
+  const [score, setScore] = useState(0);
+  const [tried, setTried] = useState(0);
+  const [best, setBest] = useState(0);
+  const [time, setTime] = useState(SPRINT_SECONDS);
+  const [flash, setFlash] = useState("");
+  const input = useRef(null);
+
+  useEffect(() => {
+    if (phase !== "play") return undefined;
+    const tick = setInterval(() => setTime((t) => t - 1), 1000);
+    return () => clearInterval(tick);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === "play" && time <= 0) {
+      setPhase("over");
+      setBest((b) => Math.max(b, score));
+    }
+  }, [time, phase, score]);
+
+  function start() {
+    setScore(0);
+    setTried(0);
+    setTime(SPRINT_SECONDS);
+    setQ(question());
+    setAnswer("");
+    setPhase("play");
+    setTimeout(() => input.current?.focus(), 0);
+  }
+
+  function submit(e) {
+    e.preventDefault();
+    if (phase !== "play" || answer.trim() === "") return;
+    const right = Number(answer) === q[1];
+    if (right) setScore((s) => s + 1);
+    setTried((t) => t + 1);
+    setFlash(right ? "right" : "wrong");
+    setTimeout(() => setFlash(""), 300);
+    setQ(question());
+    setAnswer("");
   }
 
   return (
-    <form className="panel gx-form" onSubmit={send} noValidate>
-      <h3>Talk to us about a preparation cell</h3>
-      <p className="note" style={{ marginTop: 0 }}>Takes a minute. We reply within two working days.</p>
-      <div className="two">
-        <Field id="g-name" label="Your name" error={errors.name}>
-          <input id="g-name" className={`inp${errors.name ? " err" : ""}`} value={form.name} onChange={set("name")} maxLength={120} autoComplete="name" />
-        </Field>
-        <Field id="g-role" label="Your role">
-          <select id="g-role" className="inp" value={form.role} onChange={set("role")}>
-            {ROLES.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        </Field>
+    <div className="panel gv-practice">
+      <div className="gv-stats">
+        <div>
+          <b>{score}</b>
+          <span>correct</span>
+        </div>
+        <div>
+          <b>{tried ? Math.round((score / tried) * 100) : 0}%</b>
+          <span>accuracy</span>
+        </div>
+        <div>
+          <b>{phase === "play" ? time : SPRINT_SECONDS}s</b>
+          <span>time left</span>
+        </div>
+        <div>
+          <b>{best}</b>
+          <span>best</span>
+        </div>
       </div>
-      <div className="two">
-        <Field id="g-phone" label="Phone" error={errors.phone}>
-          <input id="g-phone" className={`inp${errors.phone ? " err" : ""}`} type="tel" value={form.phone} onChange={set("phone")} maxLength={20} autoComplete="tel" placeholder="70xxxxxxxx" />
-        </Field>
-        <Field id="g-email" label="Email" error={errors.email}>
-          <input id="g-email" className={`inp${errors.email ? " err" : ""}`} type="email" value={form.email} onChange={set("email")} maxLength={200} autoComplete="email" placeholder="Optional" />
-        </Field>
-      </div>
-      <div className="two">
-        <Field id="g-college" label="College, university or group" error={errors.college}>
-          <input id="g-college" className={`inp${errors.college ? " err" : ""}`} value={form.college} onChange={set("college")} maxLength={200} />
-        </Field>
-        <Field id="g-city" label="City">
-          <input id="g-city" className="inp" value={form.city} onChange={set("city")} maxLength={100} placeholder="e.g. Mohali" />
-        </Field>
-      </div>
-
-      <span className="l">Exams your students are interested in</span>
-      <div className="gx-pick" role="group" aria-label="Exams">
-        {GOVT_EXAMS.map(([c]) => (
-          <button key={c} type="button" className={`chip${form.exams.includes(c) ? " on" : ""}`} aria-pressed={form.exams.includes(c)} onClick={() => toggleExam(c)}>
-            {form.exams.includes(c) && <Check className="h-3.5 w-3.5" />} {c}
+      {phase === "play" ? (
+        <form className={`gv-sum ${flash}`} onSubmit={submit}>
+          <span>{q[0]} =</span>
+          <input ref={input} className="inp" inputMode="numeric" value={answer} onChange={(e) => setAnswer(e.target.value.replace(/[^\d-]/g, ""))} aria-label="Your answer" autoComplete="off" />
+          <button className="btn">Check</button>
+        </form>
+      ) : (
+        <div className="gv-sum-idle">
+          {phase === "over" && (
+            <p role="status">
+              You solved <b>{score}</b> in {SPRINT_SECONDS} seconds{tried ? `, with ${Math.round((score / tried) * 100)}% accuracy` : ""}.
+            </p>
+          )}
+          <button type="button" className="btn" onClick={start}>
+            {phase === "over" ? "Try again" : "Start the 30-second round"}
           </button>
-        ))}
-      </div>
-
-      <div className="two">
-        <Field id="g-count" label="Students interested (approx.)">
-          <select id="g-count" className="inp" value={form.count} onChange={set("count")}>
-            <option value="">Select</option>
-            {COUNTS.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </Field>
-        <Field id="g-model" label="How you'd like to work">
-          <select id="g-model" className="inp" value={form.model} onChange={set("model")}>
-            <option value="">Not sure yet</option>
-            {MODELS.map(([, t]) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      <Field id="g-mode" label="Where">
-        <select id="g-mode" className="inp" value={form.mode} onChange={set("mode")}>
-          {MODES.map((m) => (
-            <option key={m}>{m}</option>
-          ))}
-        </select>
-      </Field>
-      <Field id="g-msg" label="Anything else?">
-        <textarea id="g-msg" className="inp" rows={3} value={form.message} onChange={set("message")} maxLength={1000} placeholder="Start date, campuses, current setup, questions…" />
-      </Field>
-      <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={set("website")} />
-      {state.err && <p className="note bad">{state.err}</p>}
-      <button className="btn gx-wide" style={{ marginTop: 18 }} disabled={state.busy}>
-        {state.busy ? "Sending…" : "Send enquiry"} {!state.busy && <ArrowRight className="h-4 w-4" />}
-      </button>
-    </form>
-  );
-}
-
-function Field({ id, label, error, children }) {
-  return (
-    <div>
-      <label className="l" htmlFor={id}>
-        {label}
-      </label>
-      {children}
-      {error && (
-        <div className="note">
-          <span className="bad">{error}</span>
         </div>
       )}
     </div>
   );
 }
 
-function Head({ eyebrow, title, children }) {
-  return (
-    <div className="head">
-      <span className="eyebrow">{eyebrow}</span>
-      <h2>{title}</h2>
-      {children && <p>{children}</p>}
-    </div>
-  );
-}
+const BOOKING = {
+  plain: true,
+  kind: "govt",
+  path: "/government-exams",
+  formTitle: "Book a government exam workshop",
+  waIntro: "Hi Anobyt! I'd like to book a government exam preparation workshop.",
+  requestTitle: "Government exam workshop",
+  orgWord: "Institute",
+  org: { label: "College or institute", placeholder: "e.g. City Career Academy", error: "Enter the college or institute name." },
+  rolePlaceholder: "Director, faculty, coordinator…",
+  groups: { label: "Exams", items: GOVT_EXAMS.map(([cat]) => cat), prefix: "" },
+  topics: TOPICS.map(([id, title]) => [id, "", "", title]),
+  countLabel: "Approx. students",
+  countWord: "Students",
+  whenPlaceholder: "e.g. before SSC CGL in June",
+  messagePlaceholder: "Exam dates, current batches, questions…",
+};
 
-/** Government exam preparation: a preparation cell for colleges and groups. */
+/** Government exams: latest vacancies and results, and preparation with Anobyt. Also served at gov.anobyt.in. */
 export default function GovtExams() {
   usePageSEO({
-    title: "Government Exam Preparation Cell for Colleges | Anobyt",
+    title: "Government Jobs, Results & Exam Preparation | Anobyt",
     description:
-      "Set up a Government Exam Preparation Cell at your college. Anobyt plans, runs or delivers coaching for SSC, Banking, Railways, UPSC, Defence, Police, Teaching and State exams.",
+      "Latest government vacancies and results, plus preparation for SSC, Banking, Railways, UPSC and state exams: workshops, mock tests and mentorship from Anobyt.",
+    // The page lives on its own subdomain (functions/_middleware.js).
     path: GOV_URL,
   });
-  // This page loads on demand, so a link like /government-exams#enquire arrives
-  // before the section exists. Jump to it once the page has rendered.
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (!hash) return;
-    const t = setTimeout(() => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: "start" }), 60);
-    return () => clearTimeout(t);
-  }, [hash]);
-  const wa = buildAdminWaLink("Hi Anobyt! I'd like to know about setting up a Government Exam Preparation Cell at our college.");
-  const examCount = GOVT_EXAMS.reduce((n, [, , , l]) => n + l.length, 0);
+  const wa = buildAdminWaLink("Hi Anobyt! I'd like to know about government exam preparation.");
+  const latest = useGovFeed("latest");
+  const jobs = useGovFeed("jobs");
+  const results = useGovFeed("results");
+  const forms = openForms(jobs.items);
+  const fresh = latest.items.length;
+  // Nothing in the last 3 days: the hero shows the newest jobs and results instead (without NEW tags).
+  const recent = [...jobs.items.map((it) => ({ ...it, kind: "jobs" })), ...results.items.map((it) => ({ ...it, kind: "results" }))]
+    .sort((a, b) => (time(b.publishedAt) || 0) - (time(a.publishedAt) || 0))
+    .slice(0, 12);
+  const heroFeed = fresh || latest.loading ? latest : { items: recent, loading: jobs.loading || results.loading, error: latest.error };
 
   return (
-    <div className="gx">
-      <section className="hero gx-hero">
-        <div className="wrap grid">
+    <div className="gv">
+      <div className="gv-ticks" aria-label="Latest news">
+        <Ticker label="Results" tone="res" kind="results" items={newestResults(results.items)} line={resultLine} feed={results} empty="Results will run here as soon as they are declared." />
+        <Ticker label="Apply now" tone="app" kind="jobs" items={forms} line={formLine} feed={jobs} empty="Open application forms will run here with their last dates." />
+      </div>
+
+      <section className="gv-hero">
+        <div className="wrap gv-hero-grid">
           <div>
-            <span className="eyebrow rise">
-              New · Government Exam Preparation
-            </span>
-            <h1 className="rise">
-              A government exam <em>preparation cell</em> for your campus
-            </h1>
-            <p className="lead rise" style={{ animationDelay: ".12s" }}>
-              Anobyt sets up and runs structured coaching for SSC, Banking, Railways, UPSC, Defence, Police, Teaching and State exams. Experienced trainers, a fixed timetable and weekly mock tests, on your campus or online.
+            <span className="eyebrow">Sarkari jobs and results</span>
+            <h1>Latest government jobs and results</h1>
+            <p className="lead">New notifications and declared results from official sources, updated every night. Anything published in the last 3 days is marked <span className="gv-new">NEW</span>.</p>
+            <div className="gv-stats three gv-hero-stats">
+              <a href="#latest">
+                <b>{latest.loading ? "…" : fresh}</b>
+                <span>new in 3 days</span>
+              </a>
+              <a href="#vacancies">
+                <b>{jobs.loading ? "…" : forms.length}</b>
+                <span>forms open</span>
+              </a>
+              <a href="#results">
+                <b>{results.loading ? "…" : results.items.length}</b>
+                <span>recent results</span>
+              </a>
+            </div>
+            <p className="gv-note">
+              <Bell className="h-4 w-4" /> Always check the official notification before you apply.
             </p>
-            <div className="row rise" style={{ animationDelay: ".24s" }}>
-              <button type="button" className="btn" onClick={() => scrollTo("enquire")}>
-                Set up a cell at your college <ArrowRight className="h-4 w-4" />
-              </button>
-              <button type="button" className="btn ghost" onClick={() => scrollTo("exams")}>
-                Browse exams
-              </button>
-            </div>
-            <div className="chips rise" style={{ animationDelay: ".36s", marginTop: 28 }}>
-              <span className="chip">Experienced trainers</span>
-              <span className="chip">Weekly mock tests</span>
-              <span className="chip">Hindi and English medium</span>
-              <span className="chip">Campus, online or hybrid</span>
-            </div>
           </div>
-          <aside className="panel gx-glance rise" style={{ animationDelay: ".2s" }} aria-label="The cell at a glance">
-            <div className="top">
-              <span>The cell at a glance</span>
-              <span className="tag free">For colleges</span>
+          <NoticeBoard id="latest" kind="latest" icon={Bell} title={fresh || latest.loading ? "Latest updates" : "Recent updates"} feed={heroFeed} empty="New jobs and results from the last 3 days will appear here." />
+        </div>
+      </section>
+
+      <section className="gv-sec">
+        <div className="wrap">
+          <div className="gv-boards">
+            <NoticeBoard id="vacancies" kind="jobs" icon={Briefcase} title="Latest jobs" feed={jobs} empty="Government job notifications will be listed here as soon as they are published." />
+            <NoticeBoard id="results" kind="results" icon={Award} title="Results" feed={results} empty="Exam results and merit lists will be listed here as soon as they are declared." />
+          </div>
+        </div>
+      </section>
+
+      <section className="gv-sec gv-alt">
+        <div className="wrap">
+          <div className="gv-head">
+            <span className="eyebrow">Prepare with Anobyt</span>
+            <h2>What we provide</h2>
+          </div>
+          <div className="gv-provide">
+            {PROVIDE.map(([Icon, t, x, to]) => {
+              const body = (
+                <>
+                  <Icon className="h-5 w-5" />
+                  <b>{t}</b>
+                  <span>{x}</span>
+                  <em>
+                    Open <ArrowRight className="h-3.5 w-3.5" />
+                  </em>
+                </>
+              );
+              return to.startsWith("#") ? (
+                <a key={t} className="gv-card" href={to}>
+                  {body}
+                </a>
+              ) : (
+                <Link key={t} className="gv-card" to={to}>
+                  {body}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className="gv-sec">
+        <div className="wrap gv-two">
+          <div>
+            <div className="gv-head">
+              <span className="eyebrow">By exam</span>
+              <h2>What to focus on</h2>
+              <p>Pick your exam to see the sections our workshops cover first.</p>
             </div>
-            <div className="stats">
-              <div>
-                <b>{GOVT_EXAMS.length}</b>
-                <span>exam categories</span>
-              </div>
-              <div>
-                <b>{examCount}+</b>
-                <span>exams covered</span>
-              </div>
-              <div>
-                <b>3</b>
-                <span>ways to partner</span>
-              </div>
-            </div>
-            <h3 className="gx-week-h">A typical week</h3>
-            <ul className="gx-week">
-              {WEEK.map(([d, s]) => (
-                <li key={d}>
-                  <b>{d}</b>
-                  <span>{s}</span>
+            <ExamPicker />
+            <ul className="gv-formats">
+              {FORMATS.map(([t, time, x]) => (
+                <li key={t}>
+                  <b>{t}</b> <small>{time}</small>
+                  <span>{x}</span>
                 </li>
               ))}
             </ul>
-          </aside>
+          </div>
+          <div id="practice">
+            <div className="gv-head">
+              <span className="eyebrow">Practice</span>
+              <h2>Speed maths in 30 seconds</h2>
+              <p>Quant sections reward speed. Type each answer and press Enter.</p>
+            </div>
+            <SpeedPractice />
+          </div>
         </div>
       </section>
 
-      <section className="sec gx-for">
-        <div className="wrap">
-          <div className="gx-callout">
-            <span className="ic">
-              <School className="h-5 w-5" />
-            </span>
-            <div>
-              <h2>Hundreds of your students want a government job. Give them one place to prepare.</h2>
-              <p>
-                Career services already handle placements, higher studies and entrepreneurship. Government exams need a different kind of preparation: a long syllabus, a fixed exam
-                calendar and a lot of practice. Anobyt brings the trainers, content and test series so your college can offer it without building a coaching institute from scratch.
-              </p>
+      <section className="gv-sec gv-alt" id="book-workshop">
+        <div className="wrap gv-two">
+          <div>
+            <div className="gv-head">
+              <span className="eyebrow">Book a workshop</span>
+              <h2>Bring exam preparation to your students</h2>
+              <p>For colleges, coaching institutes and study groups. Share a few details and we'll call you within a day with a plan and a quote.</p>
+            </div>
+            <div className="gv-contact">
+              <a className="btn ghost" href={wa} target="_blank" rel="noopener noreferrer">
+                <WhatsAppIcon className="h-4 w-4" /> WhatsApp
+              </a>
+              <a className="btn ghost" href={buildMailLink("Government exam workshop")}>
+                {CONTACT_EMAIL}
+              </a>
             </div>
           </div>
+          <WorkshopBooking b={BOOKING} />
         </div>
       </section>
 
-      <section className="sec alt" id="exams">
-        <div className="wrap">
-          <Head eyebrow="Exams we prepare for" title="Choose your exam">
-            Pick a category to see the exams we prepare students for. Batches are formed by exam, so syllabus overlap is used well.
-          </Head>
-          <Exams />
-        </div>
-      </section>
-
-      <section className="sec" id="models">
-        <div className="wrap">
-          <Head eyebrow="For universities, colleges and groups" title="Three ways to work with us">
-            Whether you want an experienced partner to set up the cell, run it end to end, or deliver a programme as an outsourced partner.
-          </Head>
-          <div className="gx-models">
-            {MODELS.map(([Icon, title, sub, points, best]) => (
-              <div key={title} className={`card gx-model${best ? " best" : ""}`}>
-                {best && <span className="gx-badge">Most chosen</span>}
-                <span className="ic">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <h3>{title}</h3>
-                <p>{sub}</p>
-                <ul className="ck">
-                  {points.map((p) => (
-                    <li key={p}>{p}</li>
-                  ))}
-                </ul>
-                <button type="button" className={`btn${best ? "" : " ghost"}`} onClick={() => scrollTo("enquire")}>
-                  Discuss this model
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="sec alt">
-        <div className="wrap">
-          <Head eyebrow="How it works" title="From interest survey to exam day" />
-          <div className="steps">
-            {STEPS.map(([t, d]) => (
-              <div key={t}>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="sec">
-        <div className="wrap">
-          <Head eyebrow="For students" title="What every batch includes" />
-          <div className="gx-grid">
-            {INCLUDES.map(([Icon, t, d]) => (
-              <div key={t} className="card">
-                <span className="ic">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="sec alt">
-        <div className="wrap gx-split">
-          <Head eyebrow="For the college" title="What your college gets">
-            A cell that runs on a plan, with numbers you can show your management and your students' parents.
-          </Head>
-          <div className="gx-gets">
-            {COLLEGE_GETS.map(([Icon, t, d]) => (
-              <div key={t}>
-                <Icon className="h-5 w-5" />
-                <div>
-                  <b>{t}</b>
-                  <span>{d}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="sec" id="enquire">
-        <div className="wrap gx-book">
-          <div>
-            <Head eyebrow="Contact Anobyt" title="Start a preparation cell at your college">
-              Share a few details and we'll come back with a plan: suggested exams, batch sizes, a timetable and a clear proposal.
-            </Head>
-            <ul className="gx-promise">
-              <li>
-                <GraduationCap className="h-5 w-5" /> Free interest survey for your students
-              </li>
-              <li>
-                <FileCheck2 className="h-5 w-5" /> Written proposal within two working days
-              </li>
-              <li>
-                <Users className="h-5 w-5" /> Start with one batch, scale to hundreds
-              </li>
-            </ul>
-            <a className="btn ghost" href={wa} target="_blank" rel="noopener noreferrer" style={{ marginTop: 20 }}>
-              <WhatsAppIcon className="h-4 w-4" /> Prefer WhatsApp? Message us
-            </a>
-          </div>
-          <EnquiryForm />
-        </div>
-      </section>
-
-      <section className="sec alt">
+      <section className="gv-sec">
         <div className="wrap" style={{ maxWidth: 860 }}>
-          <Head eyebrow="FAQ" title="Questions colleges ask us" />
+          <div className="gv-head">
+            <span className="eyebrow">FAQ</span>
+            <h2>Questions institutes ask us</h2>
+          </div>
           {GOVT_FAQ.map(([q, a]) => (
-            <details className="faq-item" key={q}>
-              <summary>
-                <h3>{q}</h3>
-              </summary>
+            <details key={q} className="faq-item">
+              <summary>{q}</summary>
               <p>{a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      <section className="sec">
+      <section className="gv-top gv-end">
         <div className="wrap">
-          <div className="cta">
-            <h2>Ready to start your Government Exam Preparation Cell?</h2>
-            <p>Tell us how many students are interested and which exams they want. We'll handle the rest.</p>
-            <button type="button" className="btn" onClick={() => scrollTo("enquire")}>
-              Send an enquiry
-            </button>
+          <span className="eyebrow">Government exams</span>
+          <h2>Latest government jobs, results and exam preparation</h2>
+          <p className="lead">New vacancies and results in one place, and the preparation to clear them: workshops, mock tests and mentorship for SSC, Banking, Railways, UPSC and state exams.</p>
+          <div className="row">
+            <a className="btn" href="#vacancies">
+              <Briefcase className="h-4 w-4" /> Latest vacancies
+            </a>
+            <a className="btn ghost" href="#book-workshop">
+              Book a workshop
+            </a>
+          </div>
+          <div className="gv-exams" aria-label="Exams covered">
+            {GOVT_EXAMS.map(([cat]) => (
+              <span key={cat}>{cat}</span>
+            ))}
           </div>
         </div>
       </section>

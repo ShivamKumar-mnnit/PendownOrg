@@ -61,7 +61,7 @@ export default function CompanyDetail() {
         <Link className="btn" to={`/book?company=${encodeURIComponent(c.name)}`}>
           Book a mock session for {c.name}
         </Link>
-        <Link className="btn ghost" to="/practice">
+        <Link className="btn ghost" to="/tests">
           Take a practice test
         </Link>
       </div>

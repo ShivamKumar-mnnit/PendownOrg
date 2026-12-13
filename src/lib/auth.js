@@ -138,6 +138,12 @@ function refresh() {
   return refreshing;
 }
 
+/**
+ * Gets new tokens now, e.g. after a 401 or when a role changed. Calls made at the same time
+ * share one refresh: a refresh token works once, and reusing it ends the session.
+ */
+export const forceRefresh = () => refresh();
+
 /** A valid access token, refreshing it first when needed. Null when signed out. */
 export async function getAccessToken() {
   if (currentAccessToken()) return accessToken;
@@ -199,6 +205,8 @@ export const auth = {
     clearSession();
     if (rt) await post("/api/v1/auth/logout", { refreshToken: rt }).catch(() => {});
   },
+  /** Super admin only: { role: "ADMIN" } or { role: "USER" }. SUPER_ADMIN is set in the database. */
+  setRole: (userId, role) => authed(`/api/v1/admin/users/${encodeURIComponent(userId)}/role`, "PUT", { role }),
   logoutAll: async () => {
     await authed("/api/v1/auth/logout-all", "POST");
     clearSession();

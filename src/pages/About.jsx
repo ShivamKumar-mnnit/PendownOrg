@@ -8,9 +8,9 @@ import { buildAdminWaLink } from "../lib/whatsapp";
 import { usePageSEO } from "../lib/seo";
 
 const OFFER = [
-  [Code2, "Coding practice by year", "Problems for 1st to 4th year with an editor that runs and checks your code. Every year starts with free problems.", "/problems"],
+  [Code2, "Coding problems", "Solve problems in the browser and get your submissions checked against test cases.", "/problems"],
   [BookOpen, "Learning modules", "Structured courses you can start for free and continue when you are ready.", "/courses"],
-  [ClipboardCheck, "Tests and assessments", "MCQ, coding and Olympiad-style tests with instant scores.", "/practice"],
+  [ClipboardCheck, "Tests and assessments", "Timed tests with scores, solutions and topic-wise progress.", "/tests"],
   [Users, "Mock interviews and mentorship", "1:1 sessions with working professionals, matched to your domain.", "/book"],
 ];
 
@@ -26,7 +26,7 @@ const EMPTY = { name: "", email: "", phone: "", message: "", website: "" };
 export default function About() {
   usePageSEO({
     title: "About Anobyt and contact us",
-    description: "Anobyt helps college students prepare for placements with year-wise coding practice, courses, tests and mock interviews. Contact the Anobyt team.",
+    description: "Anobyt helps college students prepare for placements with coding problems, courses, tests and mock interviews. Contact the Anobyt team.",
     path: "/about",
   });
   const settings = useSettings();
@@ -57,7 +57,7 @@ export default function About() {
   return (
     <Page>
       <Head eyebrow="About us" title="Helping students get placement-ready, one year at a time">
-        Anobyt is a placement-preparation platform for college students. We combine year-wise coding practice, learning modules and tests with 1:1 mock interviews, so you always know what to work on next.
+        Anobyt is a placement-preparation platform for college students. We combine coding problems, learning modules and tests with 1:1 mock interviews, so you always know what to work on next.
       </Head>
 
       <div className="about-grid">

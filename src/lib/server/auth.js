@@ -106,34 +106,46 @@ export async function makeUserToken(store, user) {
   return `${payload}.${b64url(await hmacRaw(await sessionSecret(store), payload))}`;
 }
 
-// ---- Data-service sign-in (dataservice.anobyt.in) ----
-// The site signs people in on the data service. Its token (a JWT, three dot
+// ---- Sign-in (auth.anobyt.in) ----
+// The site signs people in on auth.anobyt.in. Its token (a JWT, three dot
 // separated parts) is checked there and linked to the purchases record with
 // the same email, so purchases, premium access and progress keep working.
 
 const ENV = (typeof process !== "undefined" && process.env) || {};
-const DS_URL = ENV.DATA_SERVICE_URL || "https://dataservice.anobyt.in";
-const DS_KEY = ENV.DATA_SERVICE_KEY || "9cf3f911e5c7ac0bde2826a82359248e537fd8aa8b5af41d98135c9dbf147803";
-const dsCache = new Map(); // token -> { me, until }
+const AUTH_URL = ENV.AUTH_SERVICE_URL || "https://auth.anobyt.in";
+const meCache = new Map(); // token -> { me, until }
+const normRole = (r) => String(r || "").toUpperCase().replace(/^ROLE_/, "").replace(/[_\s-]/g, "");
 
-/** The data-service account behind a sign-in token (cached for a minute), or null. */
-export async function dataServiceUser(token) {
-  const hit = dsCache.get(token);
+/** The auth.anobyt.in account behind a sign-in token (cached for a minute), or null. */
+export async function authServiceUser(token) {
+  const hit = meCache.get(token);
   if (hit && hit.until > Date.now()) return hit.me;
   let me = null;
   try {
-    const res = await fetch(`${DS_URL}/api/auth/me`, { headers: { "X-Secret-Key": DS_KEY, Authorization: `Bearer ${token}` } });
-    if (res.ok) me = await res.json();
+    const res = await fetch(`${AUTH_URL}/api/v1/users/me`, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.ok) {
+      const u = await res.json();
+      const roles = (u.roles || []).map(normRole);
+      me = {
+        id: u.id,
+        email: u.email,
+        active: true,
+        mustChangePassword: false,
+        emailVerified: u.emailVerified !== false,
+        googleLinked: (u.linkedProviders || []).some((p) => String(p?.provider || p).toUpperCase() === "GOOGLE"),
+        role: roles.includes("SUPERADMIN") ? "SUPERADMIN" : roles.includes("ADMIN") ? "ADMIN" : "STUDENT",
+      };
+    }
   } catch {
-    return null; // data service unreachable: treat as signed out, don't cache
+    return null; // auth service unreachable: treat as signed out, don't cache
   }
-  if (dsCache.size > 500) dsCache.clear();
-  dsCache.set(token, { me, until: Date.now() + 60_000 });
+  if (meCache.size > 500) meCache.clear();
+  meCache.set(token, { me, until: Date.now() + 60_000 });
   return me;
 }
 
 async function linkedUser(token, store) {
-  const me = await dataServiceUser(token);
+  const me = await authServiceUser(token);
   if (!me?.id || !me.active || me.mustChangePassword) return null;
   const email = String(me.email || "").trim().toLowerCase();
   const key = email ? "email:" + email : "dsid:" + me.id;

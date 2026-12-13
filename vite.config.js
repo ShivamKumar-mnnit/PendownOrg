@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import { handleCompile } from './src/lib/compileHandler.js'
 
 // Mirrors netlify/functions/compile.js so `npm run dev` has the same
@@ -37,26 +37,30 @@ function compileApiPlugin() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), compileApiPlugin()],
-  server: {
-    proxy: {
-      // The auth service (sign-in) also only allows the anobyt.in origins, same trick as /ds.
-      '/auth-api': {
-        target: 'https://auth.anobyt.in',
-        changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/auth-api/, ''),
-        configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
-      },
-      // The data service only allows the https://anobyt.in origin (CORS), so in
-      // dev the browser calls /ds/* on this server and Vite forwards it without
-      // the Origin header. Production calls the data service directly.
-      '/ds': {
-        target: 'https://dataservice.anobyt.in',
-        changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/ds/, ''),
-        configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
+export default defineConfig(({ mode }) => {
+  // The dev /api/compile middleware runs in Node and reads the compiler key from process.env.
+  const env = loadEnv(mode, process.cwd(), '')
+  process.env.COMPILER_KEY ||= env.COMPILER_KEY || env.VITE_COMPILER_KEY || ''
+  return {
+    plugins: [react(), tailwindcss(), compileApiPlugin()],
+    server: {
+      proxy: {
+        // auth.anobyt.in and data.anobyt.in only allow the anobyt.in origins (CORS). In dev the
+        // browser calls /auth-api/* and /data-api/* here and Vite forwards them without the
+        // Origin header. Production calls both services directly.
+        '/auth-api': {
+          target: 'https://auth.anobyt.in',
+          changeOrigin: true,
+          rewrite: (p) => p.replace(/^\/auth-api/, ''),
+          configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
+        },
+        '/data-api': {
+          target: 'https://data.anobyt.in',
+          changeOrigin: true,
+          rewrite: (p) => p.replace(/^\/data-api/, ''),
+          configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
+        },
       },
     },
-  },
+  }
 })

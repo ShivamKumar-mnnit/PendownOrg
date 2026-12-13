@@ -20,10 +20,9 @@ export const GOVT_EXAMS = [
 ];
 
 export const GOVT_FAQ = [
-  ["How many students can the cell handle?", "Any size. A cell can start with one batch of 40 to 60 students and grow to several hundred across exams. For large groups we run parallel batches by exam and level."],
-  ["Which exams should we start with?", "We run a short interest survey first. Most colleges start with SSC, Banking and Railways because their syllabus overlaps, then add UPSC, Defence, Police, Teaching or State exams based on demand."],
-  ["Do you teach on campus or online?", "Both. Trainers can come to your campus, teach live online, or a mix of the two. Tests run online so results are tracked in one place."],
-  ["Can classes run alongside regular college classes?", "Yes. The timetable is planned around your academic calendar, using free periods, evenings or weekends."],
-  ["How is it priced?", "It depends on the model, the number of students, the exams and the mode. Send an enquiry and we share a clear proposal, usually within two working days."],
-  ["Can individual students join?", "This programme is set up through colleges and groups. If you are a student, ask your college's career services team to contact us, or send us a message and we will guide you."],
+  ["How much does a workshop cost?", "It depends on the format, the number of students and whether it's on campus or online. Send a request and we'll share a clear quote, usually within a day."],
+  ["Who usually books these?", "Colleges, coaching institutes, libraries and study centres, and groups of aspirants. Anyone can send the request; we'll confirm the details with you."],
+  ["Which exams do you cover?", "SSC, Banking, Railways, UPSC, Defence, Police, Teaching, State PSC and other central and state exams. Most sessions cover the shared sections: quant, reasoning, English and general awareness."],
+  ["Do you come to our institute?", "Yes, we run workshops on campus and online. Tell us your city in the form and we'll confirm what works."],
+  ["Can it run alongside regular classes?", "Yes. Single workshops fit into a few hours, and longer programmes can use evenings or weekends."],
 ];

@@ -11,9 +11,9 @@ const DELAY_MS = 15000;
 const IS_BOT = typeof navigator !== "undefined" && (navigator.webdriver || /bot|crawl|spider|lighthouse|pagespeed|headless/i.test(navigator.userAgent));
 // Pages that are already the booking flow itself, or aren't marketing
 // pages at all — a lead popup on top of either would just be noise.
-const SKIP_ROUTES = ["/book", "/admin", "/compiler", "/account", "/workspace", "/login", "/verify-email", "/reset-password"];
+const SKIP_ROUTES = ["/book", "/admin", "/compiler", "/account", "/mentor", "/login", "/verify-email", "/reset-password"];
 // Pages where students are typing code or reading a lesson: never interrupt them.
-const SKIP_PREFIXES = ["/problem", "/problems/year/", "/assessment/", "/take", "/exam/", "/t/", "/results/"];
+const SKIP_PREFIXES = ["/problem", "/assessment/", "/tests/"];
 
 const STAGES = [
   { id: "1st-year", title: "1st Year", subtitle: "Just starting out" },

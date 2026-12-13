@@ -4,7 +4,7 @@ import { AlertCircle, BadgeCheck, ClipboardCheck, GraduationCap, Landmark, Loade
 import ThemeToggle from "../components/ThemeToggle";
 import { AuthFlow, takeNext } from "../components/AuthForms";
 import { exchangeOAuthCode, refreshAccount, useAccount } from "../lib/account";
-import { homeFor } from "../lib/dataService";
+import { homeFor } from "../lib/account";
 import { usePageSEO } from "../lib/seo";
 import "./auth.css";
 

@@ -1,0 +1,704 @@
+import { useState } from "react";
+import { ErrorNote, ListState, Loading, Pager, Status } from "../../components/DataState";
+import ProblemForm from "../../components/ProblemForm";
+import { auth } from "../../lib/auth";
+import { diffClass, fmtDay, fmtWhen, itemsOf, label, money, post, put, useData } from "../../lib/data";
+
+// Admin area on the data service (/admin/**). The server checks every call; these screens
+// only hide what a role cannot do. Only the super admin approves or rejects requests,
+// changes prices and removes admin rights. Refunds, suspending and price changes ask first.
+
+/** Runs an action with busy / error state. */
+function useAct() {
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState(null);
+  const run = async (key, fn, after) => {
+    setBusy(key);
+    setErr(null);
+    try {
+      await fn();
+      after?.();
+    } catch (e) {
+      setErr(e);
+    }
+    setBusy("");
+  };
+  return { busy, err, run };
+}
+
+// ---------------------------------------------------------------- Overview
+
+export function Overview() {
+  const o = useData("/admin/analytics/overview");
+  const rev = useData("/admin/analytics/revenue", { months: 12 });
+  if (o.loading && !o.data) return <Loading />;
+  if (o.error) return <ErrorNote error={o.error} onRetry={o.reload} />;
+  const d = o.data;
+  const months = Array.isArray(rev.data) ? rev.data : [];
+  const max = Math.max(1, ...months.map((m) => Number(m.revenue) || 0));
+  return (
+    <div className="dash">
+      <div className="dash-stats">
+        {[
+          [d.students, "students", `${d.newStudentsLast30Days} new in 30 days`],
+          [d.activeSubscriptions, "active plans", (d.activeSubscriptionsByPlan || []).map((x) => `${label(x.key)} ${x.count}`).join(" · ")],
+          [d.testsTakenLast30Days, "tests in 30 days", ""],
+          [(d.upcomingInterviews || 0) + (d.upcomingSupportSessions || 0), "upcoming sessions", `${d.upcomingInterviews} interviews · ${d.upcomingSupportSessions} one-to-one`],
+        ].map(([v, l, h]) => (
+          <div key={l} className="dash-stat">
+            <b>{v ?? 0}</b>
+            <span>{l}</span>
+            {h && <small>{h}</small>}
+          </div>
+        ))}
+      </div>
+      <div className="dash-grid">
+        <section className="panel">
+          <h3 className="dash-h">Open work</h3>
+          <ul className="mini">
+            {Object.entries(d.pending || {}).map(([k, v]) => (
+              <li key={k} className="mini-row">
+                <span>
+                  <b>{label(k.replace(/([A-Z])/g, "_$1"))}</b>
+                </span>
+                <span className={`tag ${v ? "med" : "free"}`}>{v}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="panel">
+          <h3 className="dash-h">Students by type</h3>
+          <ul className="mini">
+            {(d.studentsByCategory || []).map((x) => (
+              <li key={x.key} className="mini-row">
+                <span>
+                  <b>{label(x.key)}</b>
+                </span>
+                <b>{x.count}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="panel">
+          <h3 className="dash-h">Revenue by month</h3>
+          {!months.length ? (
+            <p className="note">No paid orders yet.</p>
+          ) : (
+            <div className="rev">
+              {months.map((m) => (
+                <div key={m.month} title={`${m.month}: ${money(m.revenue)} · ${m.orders} orders`}>
+                  <i style={{ height: `${Math.max(3, (Number(m.revenue) / max) * 100)}%` }} />
+                  <small>{m.month.slice(5)}</small>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Requests
+
+export function Requests({ me }) {
+  const isSuper = me.role === "SUPERADMIN";
+  const [status, setStatus] = useState("PENDING");
+  const [page, setPage] = useState(0);
+  const list = useData("/admin/requests", { status, page, size: 20 });
+  const [answer, setAnswer] = useState({});
+  const a = useAct();
+  const decide = (r, how) => {
+    if (how === "reject" && !answer[r.id]?.trim() && !confirm("Reject without a message?")) return;
+    a.run(r.id + how, () => post(`/admin/requests/${r.id}/${how}`, { response: answer[r.id]?.trim() || undefined }), list.reload);
+  };
+  return (
+    <section className="panel">
+      <div className="pick" style={{ marginBottom: 12 }}>
+        {["PENDING", "APPROVED", "REJECTED", "WITHDRAWN", ""].map((s) => (
+          <button key={s || "all"} type="button" className={`chip${status === s ? " on" : ""}`} onClick={() => (setStatus(s), setPage(0))}>
+            {s ? label(s) : "All"}
+          </button>
+        ))}
+      </div>
+      {!isSuper && <p className="note">Only the super admin approves or rejects requests.</p>}
+      <ErrorNote error={a.err} />
+      <ListState state={list} items={itemsOf(list.data)} empty="No requests here">
+        {(items) => (
+          <ul className="mini">
+            {items.map((r) => (
+              <li key={r.id}>
+                <div className="mini-row">
+                  <span>
+                    <b>{r.title}</b>
+                    <small>
+                      {label(r.type)} · {r.userName} ({r.userEmail}) · plan {r.planCode || "none"} · {fmtDay(r.createdAt)} · <Status value={r.status} />
+                    </small>
+                    {r.description && <small>“{r.description}”</small>}
+                    {r.batch && (
+                      <small>
+                        Batch: {r.batch.name} · {label(r.batch.categoryCode)} · {r.batch.schedule} · from {fmtDay(r.batch.startDate)} · {r.batch.capacity} seats
+                      </small>
+                    )}
+                    {r.response && <small className="reply">Answer: “{r.response}”</small>}
+                  </span>
+                </div>
+                {isSuper && r.status === "PENDING" && (
+                  <div className="row" style={{ marginTop: 8 }}>
+                    <input className="inp" style={{ flex: 1, minWidth: 200 }} placeholder="Message to the student (optional)" value={answer[r.id] || ""} onChange={(e) => setAnswer({ ...answer, [r.id]: e.target.value })} />
+                    <button type="button" className="btn sm" disabled={!!a.busy} onClick={() => decide(r, "approve")}>
+                      {a.busy === r.id + "approve" ? "…" : "Approve"}
+                    </button>
+                    <button type="button" className="btn ghost sm" disabled={!!a.busy} onClick={() => decide(r, "reject")}>
+                      {a.busy === r.id + "reject" ? "…" : "Reject"}
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+      <Pager data={list.data} page={page} setPage={setPage} />
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- Students
+
+export function Students({ me }) {
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState(null);
+  const list = useData("/admin/students", { q: query, page, size: 20 });
+  if (open) return <StudentDetail userId={open} me={me} onBack={() => setOpen(null)} />;
+  return (
+    <section className="panel">
+      <form
+        className="row"
+        style={{ marginBottom: 12 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setQuery(q.trim());
+          setPage(0);
+        }}
+      >
+        <input className="inp" style={{ flex: 1 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email" aria-label="Search students" />
+        <button type="submit" className="btn sm">
+          Search
+        </button>
+      </form>
+      <ListState state={list} items={itemsOf(list.data)} empty="No students found">
+        {(items) => (
+          <ul className="mini">
+            {items.map((s) => (
+              <li key={s.id} className="mini-row">
+                <span>
+                  <b>{s.name}</b>
+                  <small>
+                    {s.email} · {label(s.categoryCode) || "No type yet"} {s.education?.institution ? `· ${s.education.institution}` : ""}
+                  </small>
+                </span>
+                <button type="button" className="btn ghost sm" onClick={() => setOpen(s.userId)}>
+                  Open
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+      <Pager data={list.data} page={page} setPage={setPage} />
+    </section>
+  );
+}
+
+function StudentDetail({ userId, me, onBack }) {
+  const isSuper = me.role === "SUPERADMIN";
+  const st = useData(`/admin/students/${userId}`);
+  const subs = useData("/admin/subscriptions", { userId });
+  const orders = useData("/admin/payments/orders", { userId });
+  const acts = useData("/admin/activities", { userId, size: 20 });
+  const plans = useData("/plans");
+  const a = useAct();
+  const [grant, setGrant] = useState({ plan: "STARTER", durationMonths: 1, reason: "" });
+  const [msg, setMsg] = useState("");
+
+  const reloadAll = () => (subs.reload(), orders.reload(), st.reload());
+  const suspend = (s) => {
+    const reason = prompt(`Suspend ${s.planName} for this student? Reason:`);
+    if (reason) a.run("s" + s.id, () => post(`/admin/subscriptions/${s.id}/suspend`, { reason }), reloadAll);
+  };
+  const resume = (s) => {
+    const reason = prompt("Resume this plan? Reason:");
+    if (reason) a.run("r" + s.id, () => post(`/admin/subscriptions/${s.id}/resume`, { reason }), reloadAll);
+  };
+  const refund = (o) => {
+    const reason = prompt(`Refund ${money(o.amount, o.currency)} in full? This ends the plan. Reason:`);
+    if (reason) a.run("f" + o.id, () => post(`/admin/payments/orders/${o.id}/refund`, { reason }), reloadAll);
+  };
+  const removeAdmin = () => {
+    if (confirm("Remove admin rights from this account? They become a student (USER) with their next token refresh."))
+      a.run("role", () => auth.setRole(userId, "USER"), () => setMsg("Admin rights removed."));
+  };
+
+  if (st.loading && !st.data) return <Loading />;
+  if (st.error) return <ErrorNote error={st.error} onRetry={st.reload} />;
+  const p = st.data.profile || {};
+  return (
+    <div className="dash">
+      <button type="button" className="linkish" onClick={onBack}>
+        ← All students
+      </button>
+      <div className="panel" style={{ marginTop: 10 }}>
+        <h3 className="dash-h">{p.name}</h3>
+        <dl className="kv">
+          <dt>Email</dt>
+          <dd>{p.email}</dd>
+          {p.phone && (
+            <>
+              <dt>Phone</dt>
+              <dd>{p.phone}</dd>
+            </>
+          )}
+          <dt>Type</dt>
+          <dd>{label(p.categoryCode) || "—"}</dd>
+          {p.education?.institution && (
+            <>
+              <dt>Education</dt>
+              <dd>{[p.education.institution, p.education.degree, p.education.branch, p.education.graduationYear].filter(Boolean).join(", ")}</dd>
+            </>
+          )}
+          {(p.goals || []).length > 0 && (
+            <>
+              <dt>Goals</dt>
+              <dd>{p.goals.join(", ")}</dd>
+            </>
+          )}
+          <dt>Streak</dt>
+          <dd>
+            {st.data.streak?.current ?? 0} days (longest {st.data.streak?.longest ?? 0})
+          </dd>
+          <dt>Progress</dt>
+          <dd>
+            {st.data.progress?.testsCompleted ?? 0} tests · {st.data.progress?.problems?.solved ?? 0} problems solved
+          </dd>
+        </dl>
+        {isSuper && (
+          <button type="button" className="linkish" disabled={!!a.busy} onClick={removeAdmin}>
+            Remove admin rights
+          </button>
+        )}
+        {msg && <p className="note ok">{msg}</p>}
+        <ErrorNote error={a.err} />
+      </div>
+      <div className="dash-grid">
+        <section className="panel">
+          <h3 className="dash-h">Plans</h3>
+          <ListState state={subs} items={itemsOf(subs.data)} empty="No plans">
+            {(items) => (
+              <ul className="mini">
+                {items.map((s) => (
+                  <li key={s.id} className="mini-row">
+                    <span>
+                      <b>{s.planName}</b>
+                      <small>
+                        {label(s.type)} · {s.startsAt ? `${fmtDay(s.startsAt)} to ${fmtDay(s.endsAt)}` : fmtDay(s.createdAt)} · {money(s.amountPaid, s.currency)} · <Status value={s.status} />
+                      </small>
+                    </span>
+                    {s.status === "ACTIVE" && (
+                      <button type="button" className="linkish" disabled={!!a.busy} onClick={() => suspend(s)}>
+                        Suspend
+                      </button>
+                    )}
+                    {s.status === "SUSPENDED" && (
+                      <button type="button" className="linkish" disabled={!!a.busy} onClick={() => resume(s)}>
+                        Resume
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ListState>
+          <form
+            className="work-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (confirm(`Give ${grant.plan} for ${grant.durationMonths} month(s) for free?`))
+                a.run("grant", () => post("/admin/subscriptions/grant", { userId, plan: grant.plan, durationMonths: Number(grant.durationMonths), reason: grant.reason.trim() }), reloadAll);
+            }}
+          >
+            <b style={{ fontSize: 14 }}>Give a plan for free</b>
+            <div className="row">
+              <select className="inp" style={{ width: "auto" }} value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>
+                {itemsOf(plans.data).map((x) => (
+                  <option key={x.code} value={x.code}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+              <input className="inp" style={{ width: 90 }} type="number" min="1" max="36" value={grant.durationMonths} onChange={(e) => setGrant({ ...grant, durationMonths: e.target.value })} aria-label="Months" />
+              <input className="inp" style={{ flex: 1, minWidth: 140 }} placeholder="Reason" required value={grant.reason} onChange={(e) => setGrant({ ...grant, reason: e.target.value })} />
+              <button type="submit" className="btn sm" disabled={!!a.busy}>
+                Give
+              </button>
+            </div>
+            <small className="note" style={{ margin: 0 }}>A plan given for free does not count as paid (no admin access).</small>
+          </form>
+        </section>
+        <section className="panel">
+          <h3 className="dash-h">Payments</h3>
+          <ListState state={orders} items={itemsOf(orders.data)} empty="No payments">
+            {(items) => (
+              <ul className="mini">
+                {items.map((o) => (
+                  <li key={o.id} className="mini-row">
+                    <span>
+                      <b>{o.description}</b>
+                      <small>
+                        {money(o.amount, o.currency)} · {fmtDay(o.paidAt || o.createdAt)} · <Status value={o.status} />
+                      </small>
+                    </span>
+                    {o.status === "PAID" && (
+                      <button type="button" className="linkish" disabled={!!a.busy} onClick={() => refund(o)}>
+                        Refund
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ListState>
+        </section>
+        <section className="panel">
+          <h3 className="dash-h">Activity</h3>
+          <ListState state={acts} items={itemsOf(acts.data)} empty="No activity">
+            {(items) => (
+              <ol className="timeline">
+                {items.map((x) => (
+                  <li key={x.id}>
+                    <b>{x.title}</b>
+                    <small>
+                      {label(x.type)} · {fmtWhen(x.at)}
+                    </small>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </ListState>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Plans and prices
+
+/** PUT replaces the whole plan: load it, change it, send every field back. Super admin only. */
+export function Plans({ me }) {
+  const isSuper = me.role === "SUPERADMIN";
+  const list = useData("/admin/plans");
+  const [edit, setEdit] = useState({});
+  const a = useAct();
+  const save = (p) => {
+    const e = edit[p.id] || {};
+    const price = e.price ?? p.price;
+    const discountPercentage = e.discountPercentage ?? p.discountPercentage;
+    if (!confirm(`Change ${p.name}: price ${money(p.price, p.currency)} → ${money(price, p.currency)}, discount ${p.discountPercentage}% → ${discountPercentage}%?\nExisting subscriptions keep their price.`)) return;
+    const { id, createdAt, updatedAt, ...rest } = p;
+    void createdAt;
+    void updatedAt;
+    a.run(id, () => put(`/admin/plans/${id}`, { ...rest, price: Number(price), discountPercentage: Number(discountPercentage), active: e.active ?? p.active }), () => {
+      setEdit({ ...edit, [id]: undefined });
+      list.reload();
+    });
+  };
+  return (
+    <section className="panel">
+      <p className="note" style={{ marginTop: 0 }}>
+        A plan with price 0 is “Coming soon” on the website. {isSuper ? "Price changes are audited and never change existing subscriptions." : "Only the super admin changes prices."}
+      </p>
+      <ErrorNote error={a.err} />
+      <ListState state={list} items={itemsOf(list.data)} empty="No plans">
+        {(items) => (
+          <ul className="mini">
+            {items.map((p) => {
+              const e = edit[p.id] || {};
+              return (
+                <li key={p.id} className="mini-row" style={{ flexWrap: "wrap" }}>
+                  <span>
+                    <b>
+                      {p.name} <small>({p.code})</small>
+                    </b>
+                    <small>
+                      {p.durationMonths} months · now {money(p.price, p.currency)} · discount {p.discountPercentage}% · {p.active ? "active" : "hidden"}
+                    </small>
+                  </span>
+                  {isSuper && (
+                    <span className="row" style={{ gap: 6 }}>
+                      <label className="sr-only" htmlFor={`price-${p.id}`}>
+                        Price
+                      </label>
+                      <input id={`price-${p.id}`} className="inp" style={{ width: 110 }} type="number" min="0" step="1" value={e.price ?? p.price} onChange={(ev) => setEdit({ ...edit, [p.id]: { ...e, price: ev.target.value } })} />
+                      <input className="inp" style={{ width: 80 }} type="number" min="0" max="100" value={e.discountPercentage ?? p.discountPercentage} onChange={(ev) => setEdit({ ...edit, [p.id]: { ...e, discountPercentage: ev.target.value } })} aria-label="Discount %" />
+                      <span className="note" style={{ margin: 0 }}>%</span>
+                      <button type="button" className="btn sm" disabled={!!a.busy || !edit[p.id]} onClick={() => save(p)}>
+                        {a.busy === p.id ? "…" : "Save"}
+                      </button>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </ListState>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- Problems
+
+export function Problems() {
+  const [status, setStatus] = useState("PENDING_REVIEW");
+  const [adding, setAdding] = useState(false);
+  const list = useData("/admin/problems", { status, size: 30 });
+  const [open, setOpen] = useState(null);
+  const [note, setNote] = useState("");
+  const a = useAct();
+  const decide = (p, s) => a.run(p.id + s, () => put(`/admin/problems/${p.id}/status`, { status: s, note: note.trim() || undefined }), () => (setOpen(null), setNote(""), list.reload()));
+  if (adding)
+    return (
+      <>
+        <button type="button" className="linkish" onClick={() => (setAdding(false), list.reload())}>
+          ← Back to the list
+        </button>
+        <ProblemForm intro="Add a problem for every student. It appears under “In review”: publish it there to make it live." onDone={() => (setAdding(false), setStatus("PENDING_REVIEW"), list.reload())} />
+      </>
+    );
+  return (
+    <section className="panel">
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+        <div className="pick">
+          {[
+            ["PENDING_REVIEW", "In review"],
+            ["PUBLISHED", "Published"],
+            ["REJECTED", "Rejected"],
+          ].map(([s, t]) => (
+            <button key={s} type="button" className={`chip${status === s ? " on" : ""}`} onClick={() => setStatus(s)}>
+              {t}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn sm" onClick={() => setAdding(true)}>
+          + Add a problem
+        </button>
+      </div>
+      <ErrorNote error={a.err} />
+      <ListState state={list} items={itemsOf(list.data)} empty="Nothing here">
+        {(items) => (
+          <ul className="mini">
+            {items.map((p) => (
+              <li key={p.id}>
+                <div className="mini-row">
+                  <span>
+                    <b>{p.title}</b>
+                    <small>
+                      <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span> {(p.topics || []).join(", ")} · by {p.authorName} · {(p.testCases || []).length} hidden tests
+                    </small>
+                  </span>
+                  <button type="button" className="btn ghost sm" onClick={() => setOpen(open === p.id ? null : p.id)}>
+                    {open === p.id ? "Close" : "Review"}
+                  </button>
+                </div>
+                {open === p.id && (
+                  <div className="work-form">
+                    <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{p.statement}</p>
+                    {(p.examples || []).map((x, i) => (
+                      <pre key={i} className="mono" style={{ margin: 0 }}>
+                        in: {x.input} → out: {x.output}
+                      </pre>
+                    ))}
+                    {(p.testCases || []).map((x, i) => (
+                      <pre key={"t" + i} className="mono" style={{ margin: 0, opacity: 0.8 }}>
+                        test {i + 1}: {x.input} → {x.expectedOutput}
+                      </pre>
+                    ))}
+                    <input className="inp" placeholder="Note to the author (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+                    <div className="row">
+                      {p.status !== "PUBLISHED" && (
+                        <button type="button" className="btn sm" disabled={!!a.busy} onClick={() => decide(p, "PUBLISHED")}>
+                          Publish
+                        </button>
+                      )}
+                      {p.status !== "REJECTED" && (
+                        <button type="button" className="btn ghost sm" disabled={!!a.busy} onClick={() => decide(p, "REJECTED")}>
+                          Reject
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- Announcements
+
+export function Announcements() {
+  const list = useData("/admin/announcements", { size: 30 });
+  const cats = useData("/categories");
+  const [f, setF] = useState({ title: "", message: "", categoryCodes: [], pinned: false });
+  const a = useAct();
+  const toggle = (c) => setF({ ...f, categoryCodes: f.categoryCodes.includes(c) ? f.categoryCodes.filter((x) => x !== c) : [...f.categoryCodes, c] });
+  return (
+    <div className="two" style={{ gap: 20, alignItems: "start" }}>
+      <form
+        className="panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          a.run("new", () => post("/admin/announcements", { ...f, title: f.title.trim(), message: f.message.trim(), status: "PUBLISHED" }), () => {
+            setF({ title: "", message: "", categoryCodes: [], pinned: false });
+            list.reload();
+          });
+        }}
+      >
+        <h3 className="dash-h">New announcement</h3>
+        <label className="lbl">
+          Title
+          <input className="inp" required maxLength={150} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+        </label>
+        <label className="lbl">
+          Message
+          <textarea className="inp" rows={3} maxLength={2000} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} />
+        </label>
+        <p className="lbl" style={{ marginBottom: 6 }}>For (none = everyone)</p>
+        <div className="pick">
+          {itemsOf(cats.data).map((c) => (
+            <button key={c.code} type="button" className={`chip${f.categoryCodes.includes(c.code) ? " on" : ""}`} onClick={() => toggle(c.code)}>
+              {c.name}
+            </button>
+          ))}
+        </div>
+        <label className="row" style={{ marginTop: 10, gap: 8 }}>
+          <input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /> Pin to the top
+        </label>
+        <ErrorNote error={a.err} />
+        <button type="submit" className="btn" disabled={!!a.busy} style={{ marginTop: 12 }}>
+          Publish
+        </button>
+      </form>
+      <section className="panel">
+        <h3 className="dash-h">Announcements</h3>
+        <ListState state={list} items={itemsOf(list.data)} empty="No announcements">
+          {(items) => (
+            <ul className="mini">
+              {items.map((x) => (
+                <li key={x.id}>
+                  <b>
+                    {x.pinned && "📌 "}
+                    {x.title}
+                  </b>
+                  <small>
+                    {x.message} · {(x.categoryCodes || []).map(label).join(", ") || "Everyone"} · <Status value={x.status} />
+                  </small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ListState>
+      </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Batches
+
+export function Batches() {
+  const list = useData("/admin/batches", { size: 50 });
+  const [open, setOpen] = useState(null);
+  const members = useData(open ? `/admin/batches/${open}/members` : null);
+  return (
+    <section className="panel">
+      <p className="note" style={{ marginTop: 0 }}>
+        Batches are created by an admin or through an approved request. <span className="tag prem">Batch problems coming soon</span>
+      </p>
+      <ListState state={list} items={itemsOf(list.data)} empty="No batches yet">
+        {(items) => (
+          <ul className="mini">
+            {items.map((b) => (
+              <li key={b.id}>
+                <div className="mini-row">
+                  <span>
+                    <b>{b.name}</b>
+                    <small>
+                      {label(b.categoryCode)} · {b.schedule} · from {fmtDay(b.startDate)} · {b.memberCount}/{b.capacity} · <Status value={b.status} />
+                    </small>
+                  </span>
+                  <button type="button" className="btn ghost sm" onClick={() => setOpen(open === b.id ? null : b.id)}>
+                    {open === b.id ? "Close" : "Members"}
+                  </button>
+                </div>
+                {open === b.id && (
+                  <div className="work-form">
+                    {members.loading ? (
+                      <Loading />
+                    ) : members.error ? (
+                      <ErrorNote error={members.error} />
+                    ) : !itemsOf(members.data).length ? (
+                      <p className="note" style={{ margin: 0 }}>No members yet.</p>
+                    ) : (
+                      itemsOf(members.data).map((m) => (
+                        <small key={m.id}>
+                          {m.name} · {m.email} · joined {fmtDay(m.createdAt)}
+                        </small>
+                      ))
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- Audit log
+
+export function Audit() {
+  const [page, setPage] = useState(0);
+  const list = useData("/admin/audit-logs", { page, size: 30 });
+  return (
+    <section className="panel">
+      <ListState state={list} items={itemsOf(list.data)} empty="Nothing logged yet">
+        {(items) => (
+          <ul className="mini">
+            {items.map((x) => (
+              <li key={x.id}>
+                <b className="mono" style={{ fontSize: 13 }}>
+                  {x.action}
+                </b>
+                <small>
+                  {x.actorEmail} · {fmtWhen(x.at)}
+                  {x.details && ` · ${Object.entries(x.details)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(", ")}`}
+                </small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+      <Pager data={list.data} page={page} setPage={setPage} />
+    </section>
+  );
+}
+

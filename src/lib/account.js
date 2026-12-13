@@ -1,11 +1,13 @@
 // The signed-in account. Sign-in happens only on the Anobyt Machine Token Service
 // (src/lib/auth.js, auth.anobyt.in). Its access token is what every Anobyt API gets: the
-// data service (Authorization) and the site's own /api functions (x-user-token).
+// data service (src/lib/data.js, Bearer) and the site's own /api functions (x-user-token),
+// which still hold CodeVita and course purchases.
 // Every page reads the account through useAccount().
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { call } from "./testsApi";
-import { auth, currentAccessToken, hasSession, onAuthChange } from "./auth";
+import { auth, currentAccessToken, forceRefresh, hasSession, onAuthChange } from "./auth";
+import { data } from "./data";
 
 const enc = encodeURIComponent;
 
@@ -16,7 +18,7 @@ const authed = (path, opts = {}) => call(path, { ...opts, headers: { ...userHead
 // ---- Shared account state (one fetch per page load, all components stay in sync) ----
 
 // user: the auth-service profile, plus the purchases record's grants/progress when linked.
-// Roles come only from the auth service (the data service is being retired).
+// Roles come only from the auth service: USER, ADMIN, SUPER_ADMIN.
 let state = { user: null, features: null, loaded: false };
 const subs = new Set();
 function setState(next) {
@@ -27,7 +29,7 @@ function setState(next) {
 /** "ROLE_SUPER_ADMIN", "super_admin", "SUPERADMIN" -> "SUPERADMIN". */
 const normRole = (r) => String(r || "").toUpperCase().replace(/^ROLE_/, "").replace(/[_\s-]/g, "");
 
-/** Role used for routing: SUPERADMIN (admin panel), ADMIN (trainer) or STUDENT (everyone else). */
+/** Role used for routing: SUPERADMIN, ADMIN (both get the admin area) or STUDENT (USER). */
 function roleOf(roles) {
   const set = new Set(roles.map(normRole));
   if (set.has("SUPERADMIN")) return "SUPERADMIN";
@@ -75,9 +77,61 @@ export function refreshAccount() {
   return loading.then(() => state);
 }
 // Signed out anywhere (logout, a refresh token that stopped working): clear the account.
+// New tokens (every refresh) may carry a new role: read the roles again from /users/me.
+let rolesLoading = null;
 onAuthChange((u) => {
-  if (!u) setState({ user: null, features: null });
+  if (!u) return setState({ user: null, features: null });
+  if (!state.user || rolesLoading) return;
+  rolesLoading = auth
+    .me()
+    .then((me) => state.user && setState({ user: { ...state.user, roles: me.roles || [], role: roleOf(me.roles || []) } }))
+    .catch(() => {})
+    .finally(() => (rolesLoading = null));
 });
+
+/**
+ * After the super admin changed this person's role (e.g. approved ADMIN_ACCESS): get new
+ * tokens, since the old one still carries the old role, then reload the account.
+ */
+export async function reloadRoles() {
+  await forceRefresh();
+  return refreshAccount();
+}
+
+export const ROLE_LABELS = { STUDENT: "Student", ADMIN: "Admin", SUPERADMIN: "Super admin" };
+export const isAdminRole = (u) => u?.role === "ADMIN" || u?.role === "SUPERADMIN";
+export const isSuperAdmin = (u) => u?.role === "SUPERADMIN";
+/** Where someone lands after signing in. */
+export const homeFor = (u) => (isAdminRole(u) ? "/admin" : "/account");
+
+// ---- Mentor ----
+// Mentors are not a role: an admin adds their e-mail under mentors, and GET /mentor/me
+// answers 200 for them. Asked once per signed-in user.
+let mentorCache = { id: null, value: null, promise: null };
+export function checkMentor(userId) {
+  if (!userId) return Promise.resolve(null);
+  if (mentorCache.id === userId && (mentorCache.value !== null || mentorCache.promise)) return mentorCache.promise || Promise.resolve(mentorCache.value);
+  mentorCache = { id: userId, value: null, promise: null };
+  mentorCache.promise = data("/mentor/me").then(
+    (m) => ((mentorCache.value = m || {}), (mentorCache.promise = null), mentorCache.value),
+    () => ((mentorCache.value = false), (mentorCache.promise = null), false),
+  );
+  return mentorCache.promise;
+}
+/** The mentor record when the signed-in person is a mentor, false when not, null while checking. */
+export function useMentor() {
+  const { user } = useAccount();
+  const [m, setM] = useState(null);
+  useEffect(() => {
+    let on = true;
+    if (!user) return setM(false);
+    checkMentor(user.id).then((v) => on && setM(v));
+    return () => {
+      on = false;
+    };
+  }, [user]);
+  return m;
+}
 
 const subscribe = (f) => {
   subs.add(f);
@@ -106,7 +160,6 @@ export async function logout(everywhere = false) {
   else await auth.logout();
   setState({ user: null, features: null });
 }
-export const syncSolved = (ids) => (hasSession() ? authed("/api/auth/progress", { method: "PUT", body: { solved: ids } }).catch(() => null) : Promise.resolve(null));
 export const myPayments = () => authed("/api/pay/mine").then((d) => d.payments);
 
 // ---- Payments ----

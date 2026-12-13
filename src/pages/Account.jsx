@@ -3,11 +3,11 @@ import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { Activity as Activity_, BookOpen, ClipboardList, Crown, LayoutDashboard, LogOut, Receipt, ShieldCheck, Video } from "lucide-react";
 import { Page } from "../components/ui";
 import { auth } from "../lib/auth";
-import { logout, useAccount } from "../lib/account";
 import { useProfile } from "../lib/profile";
 import MyDetails from "../components/MyDetails";
 import MyRequests from "../components/MyRequests";
-import { ROLE_LABELS, fmtDay, homeFor, isAdminRole } from "../lib/dataService";
+import { ROLE_LABELS, homeFor, isAdminRole, logout, useAccount } from "../lib/account";
+import { fmtDay } from "../lib/data";
 import { usePageSEO } from "../lib/seo";
 
 export default function Account() {
@@ -39,7 +39,7 @@ function Profile({ user, features }) {
         <div className="row">
           {admin && (
             <Link className="btn" to={homeFor(user)}>
-              <LayoutDashboard className="h-4 w-4" /> {user.role === "SUPERADMIN" ? "Admin panel" : "Trainer dashboard"}
+              <LayoutDashboard className="h-4 w-4" /> Admin panel
             </Link>
           )}
           <button type="button" className="btn ghost" onClick={() => logout()}>

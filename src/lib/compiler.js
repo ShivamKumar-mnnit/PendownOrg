@@ -5,7 +5,7 @@
 // CORS headers, so a browser can't call it cross-origin at all.
 
 // The editor language list (CodeMirror) is in editorLanguages.js, so pages that only run code
-// (like the home page, through problemBank.js) don't download the editor.
+// don't download the editor.
 
 /**
  * Run code on the code runner (our /api/compile). If the runner can't be
@@ -17,7 +17,7 @@
 // the same one interactiveCompiler.js already ships in the bundle.
 const DIRECT_HOSTS = ["anobyt.in", "www.anobyt.in"];
 const RUNNER_URL = "https://api.anobyt.in/api/v1/compile";
-const RUNNER_TOKEN = "anVzdGZrb2Zm";
+const RUNNER_TOKEN = import.meta.env?.VITE_COMPILER_KEY || "";
 
 export async function runCode({ language, code, stdin }) {
   const direct = typeof location !== "undefined" && DIRECT_HOSTS.includes(location.hostname);

@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/", "/government-exams", "/api/*", "/ds/*"],
+  "include": ["/", "/government-exams", "/api/*"],
   "exclude": []
 }

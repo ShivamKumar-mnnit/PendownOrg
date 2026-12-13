@@ -1,91 +1,68 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
-  BadgeIndianRupee, BookOpen, Building2, CalendarRange, ClipboardList, Code2, Cpu, CreditCard, FileQuestion, Gauge, Inbox as Inbox_, KeyRound, Layers, Link2, LogOut, Mic,
-  School, Settings2, Trophy, UserCog, UsersRound, Video,
+  BookOpen,
+  ClipboardList,
+  Code2,
+  CreditCard,
+  Gauge,
+  History,
+  Inbox as InboxIcon,
+  KeyRound,
+  Layers,
+  LogOut,
+  Megaphone,
+  Mic,
+  BadgeIndianRupee,
+  Settings2,
+  Trophy,
+  UsersRound,
+  Users,
 } from "lucide-react";
-import { Navigate } from "react-router-dom";
-import { Page } from "../components/ui";
-import { logout, useAccount } from "../lib/account";
-import { ROLE_LABELS, isAdminRole } from "../lib/dataService";
+import RequireAuth from "../components/RequireAuth";
+import { ROLE_LABELS, logout, reloadRoles, useAccount } from "../lib/account";
 import { usePageSEO } from "../lib/seo";
 
-// Data-service sections (sign in with an ADMIN or SUPERADMIN account).
-const Batches = lazy(() => import("./admin/ds/Batches"));
-const QuestionBank = lazy(() => import("./admin/ds/QuestionBank"));
-const TrainerInterviews = lazy(() => import("./admin/ds/TrainerInterviews"));
-const MeetingLinks = lazy(() => import("./admin/ds/MeetingLinks"));
-const InterviewSchedule = lazy(() => import("./admin/ds/InterviewSchedule"));
-const superPanel = (name) => lazy(() => import("./admin/ds/SuperAdmin").then((m) => ({ default: m[name] })));
-const Overview = superPanel("Overview");
-const Onboarding = superPanel("Onboarding");
-const Accounts = superPanel("Accounts");
-const CollegesAdmin = superPanel("CollegesAdmin");
+// Admin area for ADMIN and SUPER_ADMIN (auth roles).
+// Top row: the data service (data.anobyt.in). Second row (super admin): the site's own
+// content tools for CodeVita, courses, events and the site texts, which still live in the
+// site functions and ask for the site's admin password.
 
-// Site content sections, stored in Netlify (they also ask for the site's ADMIN_PASSWORD).
-const TestsAdmin = lazy(() => import("./admin/TestsAdmin"));
-const Inbox = lazy(() => import("./admin/Inbox"));
-const CoursesAdmin = lazy(() => import("./admin/CoursesAdmin"));
-const EventsAdmin = lazy(() => import("./admin/EventsAdmin"));
-const AccessCodes = lazy(() => import("./admin/AccessCodes"));
-const SiteAdmin = lazy(() => import("./admin/SiteAdmin"));
-const PaymentsAdmin = lazy(() => import("./admin/PaymentsAdmin"));
-const AccessAdmin = lazy(() => import("./admin/AccessAdmin"));
-const UsersAdmin = lazy(() => import("./admin/UsersAdmin"));
-const ProblemsAdmin = lazy(() => import("./admin/ProblemsAdmin"));
-const RunnerAdmin = lazy(() => import("./admin/RunnerAdmin"));
-const CodevitaAdmin = lazy(() => import("./admin/CodevitaAdmin"));
+const data = (name) => lazy(() => import("./admin/DataAdmin").then((m) => ({ default: m[name] })));
 
-// [id, label, icon, component, who]: "admin" = every admin, "super" = super admins only.
+// [id, label, icon, component, who, site]: "admin" = every admin, "super" = super admin only.
 const TABS = [
-  ["overview", "Overview", Gauge, Overview, "super"],
-  ["interviews", "Interviews", Video, TrainerInterviews, "admin"],
-  ["batches", "Batches", Layers, Batches, "admin"],
-  ["questions", "Question bank", FileQuestion, QuestionBank, "admin"],
-  ["schedule", "Interview schedule", CalendarRange, InterviewSchedule, "super"],
-  ["meetings", "Meeting links", Link2, MeetingLinks, "super"],
-  ["onboarding", "College requests", School, Onboarding, "super"],
-  ["accounts", "Accounts", UserCog, Accounts, "super"],
-  ["colleges", "Colleges", Building2, CollegesAdmin, "super"],
-  ["inbox", "Inbox", Inbox_, Inbox, "super", true],
-  ["tests", "Coding tests", ClipboardList, TestsAdmin, "super", true],
-  ["courses", "Courses", BookOpen, CoursesAdmin, "super", true],
-  ["problems", "Problems", Code2, ProblemsAdmin, "super", true],
-  ["codevita", "CodeVita", Trophy, CodevitaAdmin, "super", true],
-  ["events", "Events", Mic, EventsAdmin, "super", true],
-  ["users", "Purchases and users", UsersRound, UsersAdmin, "super", true],
-  ["payments", "Payments", CreditCard, PaymentsAdmin, "super", true],
-  ["pricing", "Prices and features", BadgeIndianRupee, AccessAdmin, "super", true],
-  ["access", "Access codes", KeyRound, AccessCodes, "super", true],
-  ["runner", "Compiler", Cpu, RunnerAdmin, "super", true],
-  ["site", "Site and FAQ", Settings2, SiteAdmin, "super", true],
+  ["overview", "Overview", Gauge, data("Overview"), "admin"],
+  ["requests", "Requests", InboxIcon, data("Requests"), "admin"],
+  ["students", "Students", Users, data("Students"), "admin"],
+  ["plans", "Plans and prices", BadgeIndianRupee, data("Plans"), "admin"],
+  ["problems", "Problems", Code2, data("Problems"), "admin"],
+  ["announcements", "Announcements", Megaphone, data("Announcements"), "admin"],
+  ["batches", "Batches", Layers, data("Batches"), "admin"],
+  ["audit", "Audit log", History, data("Audit"), "admin"],
+  ["inbox", "Inbox", InboxIcon, lazy(() => import("./admin/Inbox")), "super", true],
+  ["tests", "Coding tests", ClipboardList, lazy(() => import("./admin/TestsAdmin")), "super", true],
+  ["courses", "Courses", BookOpen, lazy(() => import("./admin/CoursesAdmin")), "super", true],
+  ["codevita", "CodeVita", Trophy, lazy(() => import("./admin/CodevitaAdmin")), "super", true],
+  ["events", "Events", Mic, lazy(() => import("./admin/EventsAdmin")), "super", true],
+  ["users", "Course purchases", UsersRound, lazy(() => import("./admin/UsersAdmin")), "super", true],
+  ["payments", "Course payments", CreditCard, lazy(() => import("./admin/PaymentsAdmin")), "super", true],
+  ["pricing", "Course prices", BadgeIndianRupee, lazy(() => import("./admin/AccessAdmin")), "super", true],
+  ["access", "Access codes", KeyRound, lazy(() => import("./admin/AccessCodes")), "super", true],
+  ["site", "Site and FAQ", Settings2, lazy(() => import("./admin/SiteAdmin")), "super", true],
 ];
 const TAB_KEY = "anobyt_admin_tab";
 
 export default function Admin() {
   usePageSEO({ title: "Admin", description: "Internal admin panel.", path: "/admin", noindex: true });
-  const { user, loaded } = useAccount();
-  if (!loaded) return <Page narrow={420}><p className="note">Loading…</p></Page>;
-  if (!user) return <Navigate to="/login?next=/admin" replace />;
-
-  if (!isAdminRole(user))
-    return (
-      <Page narrow={520}>
-        <div className="panel" style={{ textAlign: "center" }}>
-          <h1 style={{ fontSize: 24, margin: "0 0 8px" }}>Admins only</h1>
-          <p className="note">
-            You're signed in as {user.name} ({ROLE_LABELS[user.role] || user.role}). This area is for trainers, companies and the Anobyt team.
-          </p>
-          <button type="button" className="btn ghost" style={{ marginTop: 12 }} onClick={() => logout()}>
-            <LogOut className="h-4 w-4" /> Sign in with another account
-          </button>
-        </div>
-      </Page>
-    );
-
-  return <Panel me={user} />;
+  return (
+    <RequireAuth admin>
+      <Panel />
+    </RequireAuth>
+  );
 }
 
-function Panel({ me }) {
+function Panel() {
+  const { user: me } = useAccount();
   const isSuper = me.role === "SUPERADMIN";
   const tabs = TABS.filter((t) => t[4] === "admin" || isSuper);
   const [tab, setTab] = useState(() => {
@@ -96,6 +73,20 @@ function Panel({ me }) {
     setTab(id);
     sessionStorage.setItem(TAB_KEY, id);
   };
+
+  // Lost the admin role? Admin calls answer 403: refresh the token and reload the role.
+  // If it is gone, RequireAuth closes this area.
+  const lastCheck = useRef(0);
+  useEffect(() => {
+    const onForbidden = () => {
+      if (Date.now() - lastCheck.current < 30_000) return;
+      lastCheck.current = Date.now();
+      reloadRoles().catch(() => {});
+    };
+    window.addEventListener("anobyt:admin-forbidden", onForbidden);
+    return () => window.removeEventListener("anobyt:admin-forbidden", onForbidden);
+  }, []);
+
   const current = tabs.find((t) => t[0] === tab) || tabs[0];
   const C = current[3];
   const main = tabs.filter((t) => !t[5]);
@@ -114,17 +105,17 @@ function Panel({ me }) {
           </button>
         </div>
         <div className="seg tabs" role="tablist" aria-label="Admin sections">
-          {main.map(([id, label, Icon]) => (
+          {main.map(([id, text, Icon]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => choose(id)}>
-              <Icon className="h-4 w-4" /> {label}
+              <Icon className="h-4 w-4" /> {text}
             </button>
           ))}
         </div>
         {site.length > 0 && (
           <div className="seg tabs" role="tablist" aria-label="Site content" style={{ marginTop: -6, opacity: 0.9 }}>
-            {site.map(([id, label, Icon]) => (
+            {site.map(([id, text, Icon]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => choose(id)}>
-                <Icon className="h-4 w-4" /> {label}
+                <Icon className="h-4 w-4" /> {text}
               </button>
             ))}
           </div>

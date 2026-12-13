@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { dataServiceUser } from "../../src/lib/server/auth.js";
+import { authServiceUser } from "../../src/lib/server/auth.js";
 import { fail, json } from "../../src/lib/server/http.js";
 
 // Sends one plain-text email with our own subject and body, for the super admin's bulk
@@ -34,7 +34,7 @@ export default async function handler(request) {
   if (request.method !== "POST") return fail(405, "Use POST.");
 
   const token = request.headers.get("x-user-token") || "";
-  const me = token ? await dataServiceUser(token) : null;
+  const me = token ? await authServiceUser(token) : null;
   if (!me) return fail(401, "Sign in again.");
   if (me.role !== "SUPERADMIN") return fail(403, "Only a super admin can send these emails.");
 

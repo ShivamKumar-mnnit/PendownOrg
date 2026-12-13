@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, ChevronDown, CornerDownLeft, Menu, Search, UserRound, X } from "lucide-react";
+import { ArrowRight, ChevronDown, CornerDownLeft, Grip, Menu, Search, UserRound, X } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { useSettings } from "../lib/contentApi";
-import { useAccount } from "../lib/account";
-import { AFTER, BEFORE, MENUS, SEARCH_INDEX } from "./navMenu";
+import { isAdminRole, useAccount, useMentor } from "../lib/account";
+import { setTrack, trackForPath, useTrack } from "../lib/track";
+import { AFTER, MENUS, SEARCH_INDEX, TRACKS, servicesFor } from "./navMenu";
 
 function rootOf(pathname) {
   return "/" + (pathname.split("/")[1] || "");
@@ -17,6 +18,7 @@ function menuFor(pathname) {
 }
 
 function CardIcon({ item }) {
+  if (item.emoji) return <span className="mm-ic mm-emoji" aria-hidden="true">{item.emoji}</span>;
   if (item.company) {
     return (
       <span className="mm-logo" style={{ background: `linear-gradient(135deg, ${item.company.from}, ${item.company.to})` }}>
@@ -33,6 +35,19 @@ function CardIcon({ item }) {
 }
 
 function Card({ item, onPick }) {
+  if (item.soon)
+    return (
+      <span className="mm-card soon" aria-disabled="true">
+        <CardIcon item={item} />
+        <span className="mm-txt">
+          <b>{item.title}</b>
+          <small>{item.desc}</small>
+          <span className="mm-tags">
+            <i>Coming soon</i>
+          </span>
+        </span>
+      </span>
+    );
   return (
     <NavLink to={item.to} end className={({ isActive }) => `mm-card${isActive ? " on" : ""}`} onClick={onPick}>
       <CardIcon item={item} />
@@ -78,6 +93,41 @@ function Section({ section, onPick }) {
         {section.items.map((it) => (
           <Card key={it.to} item={it} onPick={onPick} />
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** "Who are you?": one big card per learner type. Picking one remembers the track. */
+function Chooser({ onPick }) {
+  return (
+    <div className="who">
+      <p className="who-h">Who are you?</p>
+      <div className="who-grid">
+        {TRACKS.map((t) =>
+          t.soon ? (
+            <span key={t.id} className="who-card soon" aria-disabled="true">
+              <span className="who-emoji" aria-hidden="true">{t.emoji}</span>
+              <b>{t.title}</b>
+              <small>{t.desc}</small>
+              <em>Coming soon</em>
+            </span>
+          ) : (
+            <Link
+              key={t.id}
+              to={t.to}
+              className="who-card"
+              onClick={() => {
+                setTrack(t.id);
+                onPick?.();
+              }}
+            >
+              <span className="who-emoji" aria-hidden="true">{t.emoji}</span>
+              <b>{t.title}</b>
+              <small>{t.desc}</small>
+            </Link>
+          ),
+        )}
       </div>
     </div>
   );
@@ -132,15 +182,19 @@ function MegaMenu({ menu, open, active, onOpen, onClose, onToggle }) {
       </button>
       {open && (
         <div className="mega" ref={panelRef} style={{ transform: shift ? `translateX(${shift}px)` : undefined }}>
-          <div className={`mega-in cols-${menu.columns.length}`}>
-            {menu.columns.map((col, i) => (
-              <div key={i} className="mega-col">
-                {col.map((s, j) => (
-                  <Section key={j} section={s} onPick={onClose} />
-                ))}
-              </div>
-            ))}
-          </div>
+          {menu.chooser ? (
+            <Chooser onPick={onClose} />
+          ) : (
+            <div className={`mega-in cols-${menu.columns.length}`}>
+              {menu.columns.map((col, i) => (
+                <div key={i} className="mega-col">
+                  {col.map((s, j) => (
+                    <Section key={j} section={s} onPick={onClose} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -239,6 +293,110 @@ function SearchDialog({ onClose }) {
   );
 }
 
+// The 9-dot button: every Anobyt service in a panel from the left, grouped like a cloud
+// console, with its own search.
+function ServicesPanel({ groups, onClose }) {
+  const [q, setQ] = useState("");
+  const [active, setActive] = useState(groups[0]?.title);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = words.length
+    ? groups.flatMap((g) => g.items.filter((it) => words.every((w) => `${it.title} ${it.desc} ${g.title}`.toLowerCase().includes(w))).map((it) => ({ ...it, group: g.title })))
+    : null;
+  const shown = groups.find((g) => g.title === active) || groups[0];
+
+  return (
+    <div className="svc-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <aside className="svc" role="dialog" aria-modal="true" aria-label="All services" id="services-panel">
+        <div className="svc-top">
+          <b>All services</b>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close services">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="svc-search">
+          <Search className="h-4 w-4" />
+          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && onClose()} placeholder="Search services" aria-label="Search services" />
+        </div>
+        {hits ? (
+          <div className="svc-body one">
+            <div className="svc-items">
+              {hits.map((it) => (
+                <ServiceItem key={it.group + it.title} item={it} note={it.group} onPick={onClose} />
+              ))}
+              {!hits.length && <p className="note">No service matches “{q}”.</p>}
+            </div>
+          </div>
+        ) : (
+          <div className="svc-body">
+            <ul className="svc-groups" role="tablist" aria-orientation="vertical">
+              {groups.map((g) => {
+                const Icon = g.icon;
+                return (
+                  <li key={g.title}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={g === shown}
+                      className={g === shown ? "on" : ""}
+                      onMouseEnter={() => setActive(g.title)}
+                      onFocus={() => setActive(g.title)}
+                      onClick={() => setActive(g.title)}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {g.title}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="svc-items" role="tabpanel">
+              <p className="svc-h">{shown?.title}</p>
+              {shown?.items.map((it) => (
+                <ServiceItem key={it.title} item={it} onPick={onClose} />
+              ))}
+            </div>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function ServiceItem({ item, note, onPick }) {
+  const body = (
+    <>
+      <CardIcon item={item} />
+      <span className="mm-txt">
+        <b>{item.title}</b>
+        <small>{item.desc}</small>
+      </span>
+      {item.soon ? <em className="svc-soon">Coming soon</em> : note ? <span className="srch-sec">{note}</span> : null}
+    </>
+  );
+  if (item.soon)
+    return (
+      <span className="svc-item soon" aria-disabled="true">
+        {body}
+      </span>
+    );
+  return (
+    <Link to={item.to} className="svc-item" onClick={onPick}>
+      {body}
+    </Link>
+  );
+}
+
 // Phone and tablet menu: a panel that slides in from the right, with each
 // dropdown as an accordion.
 function MobileMenu({ pathname, current, user, onClose }) {
@@ -277,7 +435,6 @@ function MobileMenu({ pathname, current, user, onClose }) {
           </button>
         </div>
         <div className="mob-body">
-          {BEFORE.map(plain)}
           {MENUS.map((m) => {
             const open = openSec === m.label;
             return (
@@ -291,7 +448,12 @@ function MobileMenu({ pathname, current, user, onClose }) {
                   {m.label}
                   <ChevronDown className="chev h-4 w-4" />
                 </button>
-                {open && (
+                {open && m.chooser && (
+                  <div className="mob-panel">
+                    <Chooser onPick={onClose} />
+                  </div>
+                )}
+                {open && !m.chooser && (
                   <div className="mob-panel">
                     {m.columns.flat().map((s, i) =>
                       s.promo ? null : (
@@ -339,6 +501,7 @@ export default function Navbar() {
   const [open, setOpen] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
   const navRef = useRef(null);
 
   // Close everything whenever the route changes.
@@ -347,8 +510,15 @@ export default function Navbar() {
     setLastPath(pathname);
     setMobileOpen(false);
     setSearchOpen(false);
+    setServicesOpen(false);
     setOpen(null);
   }
+
+  // Visiting a track's own page picks that track.
+  useEffect(() => {
+    const t = trackForPath(pathname);
+    if (t) setTrack(t.id);
+  }, [pathname]);
 
   useEffect(() => {
     function onClick(e) {
@@ -359,6 +529,7 @@ export default function Navbar() {
         setOpen(null);
         setMobileOpen(false);
         setSearchOpen(false);
+        setServicesOpen(false);
         return;
       }
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
@@ -380,7 +551,10 @@ export default function Navbar() {
   const settings = useSettings();
   const ann = settings.announcement;
   const { user } = useAccount();
+  const mentor = useMentor();
+  const track = useTrack();
   const initial = user?.name?.trim()?.[0]?.toUpperCase();
+  const groups = servicesFor({ user, admin: isAdminRole(user), mentor: !!mentor, track });
 
   return (
     <>
@@ -408,16 +582,22 @@ export default function Navbar() {
       )}
       <header className={`site-header${open ? " menu-open" : ""}`}>
         <div className="wrap bar">
+          <button
+            type="button"
+            className={`icon-btn grid-btn${servicesOpen ? " on" : ""}`}
+            onClick={() => setServicesOpen(true)}
+            aria-label="All services"
+            title="All services"
+            aria-expanded={servicesOpen}
+            aria-controls="services-panel"
+          >
+            <Grip className="h-5 w-5" />
+          </button>
           <Link className="brand" to="/">
             <img src="/anobyt-icon.svg" alt="Anobyt" />
             Anobyt
           </Link>
           <nav id="site-nav" className="site-nav" ref={navRef} aria-label="Main">
-            {BEFORE.map((l) => (
-              <NavLink key={l.to} to={l.to} end className={({ isActive }) => (isActive ? "on" : "")}>
-                {l.title}
-              </NavLink>
-            ))}
             {MENUS.map((m) => (
               <MegaMenu
                 key={m.label}
@@ -462,6 +642,7 @@ export default function Navbar() {
         </div>
       </header>
       {mobileOpen && <MobileMenu pathname={pathname} current={current} user={user} onClose={() => setMobileOpen(false)} />}
+      {servicesOpen && <ServicesPanel groups={groups} onClose={() => setServicesOpen(false)} />}
       {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}
     </>
   );

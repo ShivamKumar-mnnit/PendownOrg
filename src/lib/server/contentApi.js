@@ -11,10 +11,8 @@
 // ADMIN_PASSWORD and re-checked against the code on every request, so
 // deactivating or deleting a code locks content again straight away.
 
-import { adminState, bool, fail, json, mapLimit, needAdmin, newId, num, readBody, str } from "./http.js";
-import { courseUnlocks, moduleIsFree, readAccess, readRunner, readUser } from "./auth.js";
-import { ALL_BOOKS, SOLUTION_LABELS, YEARS, accessForYear, accessMap, cleanPractice, listRow, loadBank, practiceUnlocked, readPractice, visibility, yearInfo } from "./practice.js";
-import { handleCompile } from "../compileHandler.js";
+import { adminState, bool, fail, json, needAdmin, newId, num, readBody, str } from "./http.js";
+import { courseUnlocks, moduleIsFree, readAccess, readUser } from "./auth.js";
 import { COURSE_TIERS, DEFAULTS, DEFAULT_SETTINGS, EVENT_CATEGORIES, EVENT_MODES, LESSON_TYPES } from "../content/defaults.js";
 
 const COLLECTIONS = ["courses", "events", "faqs"];
@@ -148,88 +146,6 @@ function publicCourse(c, unlocks) {
   };
 }
 
-// ---- Practice problems ----
-// The built-in problems live on the server (src/lib/server/practice.js).
-// "col:problems" holds what the admin adds, plus edited copies of built-in
-// problems (same id) and "hidden" markers. Premium problems are only sent
-// to accounts that unlocked practice.
-
-const DIFFICULTIES = ["Easy", "Medium", "Hard", "Advanced"];
-const LANGS = ["python", "javascript", "java", "c", "cpp"];
-const ident = (v) => (/^[A-Za-z_$][\w$]{0,40}$/.test(String(v || "")) ? String(v) : "solve");
-const small = (v) => {
-  try {
-    const t = JSON.stringify(v);
-    return t !== undefined && t.length <= 20000;
-  } catch {
-    return false;
-  }
-};
-const ioCases = (v) => list(v, 20).map((c) => ({ input: str(c?.input, 20000), output: str(c?.output, 20000) }));
-
-function cleanProblem(p, id) {
-  const kind = p?.kind === "stdio" ? "stdio" : "function";
-  const base = {
-    id,
-    title: str(p?.title, 200).trim() || "Untitled problem",
-    difficulty: DIFFICULTIES.includes(p?.difficulty) ? p.difficulty : "Easy",
-    topic: str(p?.topic, 80).trim() || "General",
-    book: str(p?.book, 40).trim(),
-    year: Math.min(4, Math.max(1, Math.trunc(num(p?.year, 1)))),
-    kind,
-    description: str(p?.description, 20000),
-    builtIn: bool(p?.builtIn),
-    hidden: bool(p?.hidden),
-    published: p?.published !== false,
-    access: ["free", "premium"].includes(p?.access) ? p.access : "auto",
-    hints: list(p?.hints, 10).map((h) => str(h, 1000).trim()).filter(Boolean),
-    solution: { code: str(p?.solution?.code, 20000), explanation: str(p?.solution?.explanation, 5000) },
-    solutionMode: ["show", "solved", "premium", "hide"].includes(p?.solutionMode) ? p.solutionMode : "default",
-    inputFormat: str(p?.inputFormat, 3000),
-    outputFormat: str(p?.outputFormat, 3000),
-    constraints: str(p?.constraints, 3000),
-    updatedAt: Date.now(),
-  };
-  if (kind === "function") {
-    return {
-      ...base,
-      fn: ident(p?.fn),
-      params: str(p?.params, 200).replace(/[^\w$, ]/g, ""),
-      tests: list(p?.tests, 30)
-        .filter((t) => Array.isArray(t?.args) && small(t.args) && small(t.expected ?? null))
-        .map((t) => ({ args: t.args, expected: t.expected ?? null })),
-      ll: list(p?.ll, 4).map((x) => Math.trunc(num(x, -1))).filter((x) => x >= 0),
-      out: bool(p?.out),
-    };
-  }
-  const starter = {};
-  for (const l of LANGS) if (typeof p?.starter?.[l] === "string" && p.starter[l].trim()) starter[l] = str(p.starter[l], 20000);
-  const languages = list(p?.languages, 5).filter((l) => LANGS.includes(l));
-  return { ...base, samples: ioCases(p?.samples), cases: ioCases(p?.cases), languages: languages.length ? languages : LANGS, starter };
-}
-
-/** The problem as students see it: hidden test cases removed, solution and hints only when allowed. */
-function publicProblem(p, vis) {
-  const { cases, solution, hints, seq: _s, ...rest } = p;
-  const out = { ...rest, hints: vis.hints ? hints || [] : [], hintCount: (hints || []).length, solution: vis.solution && solution?.code ? solution : null, hasSolution: Boolean(solution?.code), solutionMode: vis.solutionMode, hintMode: vis.hintMode };
-  if (p.kind === "stdio") out.caseCount = (cases || []).length;
-  return out;
-}
-
-async function practicePlan(store, request) {
-  const [user, access] = await Promise.all([readUser(request, store), readAccess(store)]);
-  const pick = (id) => ({ enabled: access[id].enabled, paid: access[id].paid, price: access[id].price, days: access[id].days });
-  return { user, access, plan: { practice: pick("practice"), allAccess: pick("allAccess") }, unlocked: practiceUnlocked(user, access), signedIn: Boolean(user) };
-}
-
-const normOut = (s) =>
-  String(s ?? "")
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .map((l) => l.replace(/\s+$/, ""))
-    .join("\n")
-    .replace(/\n+$/, "");
-
 function courseSummary(c) {
   const lessons = c.modules.reduce((n, m) => n + m.lessons.length, 0);
   const { modules: _m, description: _d, ...rest } = c;
@@ -301,9 +217,9 @@ function randomCode() {
 // ---- Router ----
 
 /**
- * Routes /api/content/*, /api/events/*, /api/leads*, /api/codes*, /api/problems*, /api/practice* and /api/premium/*.
+ * Routes /api/content/*, /api/events/*, /api/leads*, /api/codes* and /api/premium/*.
  */
-export async function handleContentApi(request, store, env, compile = handleCompile) {
+export async function handleContentApi(request, store, env) {
   const url = new URL(request.url);
   const parts = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean).slice(1); // drop "api"
   const method = request.method;
@@ -504,144 +420,6 @@ export async function handleContentApi(request, store, env, compile = handleComp
       }
       if (method === "DELETE") {
         await store.delete(key);
-        return json({ ok: true });
-      }
-      return fail(405, "Method not allowed.");
-    }
-
-    // ---------- /api/practice ----------
-    if (area === "practice") {
-      if (a === "settings") {
-        if (!admin.ok) return deny();
-        if (method === "GET") return json({ practice: await readPractice(store) });
-        if (method === "PUT") {
-          const practice = cleanPractice(body);
-          await store.set("practice", practice);
-          return json({ practice });
-        }
-        return fail(405, "Method not allowed.");
-      }
-      if (a === "order") {
-        if (!admin.ok) return deny();
-        if (method !== "PUT") return fail(405, "Method not allowed.");
-        const year = Math.trunc(num(body?.year, 0));
-        if (!YEARS.includes(year)) return fail(400, "Pick a year from 1 to 4.");
-        const ids = list(body?.ids, 5000).map((x) => str(x, 80)).filter(Boolean);
-        const order = (await store.get("practice:order")) || {};
-        await store.set("practice:order", { ...order, [year]: ids });
-        return json({ ok: true });
-      }
-      if (method !== "GET") return fail(405, "Method not allowed.");
-      const [bank, practice, ctx] = await Promise.all([loadBank(store), readPractice(store), practicePlan(store, request)]);
-      const { plan, unlocked, signedIn } = ctx;
-      if (!a) {
-        const access = accessMap(bank, practice);
-        const years = YEARS.map((y) => {
-          const l = bank.filter((p) => p.year === y);
-          return { ...yearInfo(y, practice), total: l.length, free: l.filter((p) => access.get(p.id) === "free").length, topics: new Set(l.map((p) => p.topic)).size, solutions: SOLUTION_LABELS[practice.years[y].solutions] };
-        });
-        const out = { years, plan, unlocked, signedIn, freePercent: practice.freePercent };
-        if (url.searchParams.get("index") === "1") out.index = bank.map((p) => ({ id: p.id, title: p.title, difficulty: p.difficulty, year: p.year, topic: p.topic }));
-        return json(out);
-      }
-      const year = Number(a);
-      if (!YEARS.includes(year)) return fail(404, "Not found.");
-      const l = bank.filter((p) => p.year === year);
-      const access = accessForYear(l, practice, year);
-      const cfg = practice.years[year];
-      return json({
-        ...yearInfo(year, practice),
-        rules: { solutions: cfg.solutions, hints: cfg.hints, solutionsLabel: SOLUTION_LABELS[cfg.solutions] },
-        problems: l.map((p) => listRow(p, access.get(p.id), access.get(p.id) === "premium" && !unlocked)),
-        plan,
-        unlocked,
-        signedIn,
-      });
-    }
-
-    // ---------- /api/problems ----------
-    if (area === "problems") {
-      const saved = await store.get("col:problems");
-      const items = Array.isArray(saved) ? saved : [];
-      if (!a) {
-        if (method === "GET") {
-          if (url.searchParams.get("all") === "1") {
-            if (!admin.ok) return deny();
-            const [bank, practice, order] = await Promise.all([loadBank(store, { includeHidden: true }), readPractice(store), store.get("practice:order")]);
-            const access = accessMap(bank.filter((p) => p.published !== false && !p.hidden), practice);
-            return json({ items: bank.map((p) => ({ ...p, computedAccess: access.get(p.id) || "hidden" })), practice, order: order || {}, books: ALL_BOOKS });
-          }
-          const bank = await loadBank(store);
-          return json({ items: bank.map((p) => listRow(p, "", false)) });
-        }
-        if (method === "POST") {
-          if (!admin.ok) return deny();
-          if (items.length >= 2000) return fail(400, "Too many problems. Delete some first.");
-          let id = slug(body?.title) || newId();
-          const bank = await loadBank(store, { includeHidden: true });
-          if (bank.some((x) => x.id === id)) id = `${id}-${newId().slice(-4)}`;
-          const item = cleanProblem(body || {}, id);
-          await store.set("col:problems", [...items, item]);
-          return json({ item }, 201);
-        }
-        return fail(405, "Method not allowed.");
-      }
-      if (!/^[a-z0-9-]{1,60}$/.test(a)) return fail(404, "Problem not found.");
-      const idx = items.findIndex((x) => x.id === a);
-
-      // Students: the problem (or a locked notice) and the stdio judge.
-      if (method === "GET" || (b === "judge" && method === "POST")) {
-        if (method === "GET" && b) return fail(404, "Not found.");
-        if (method === "GET" && admin.ok && url.searchParams.get("full") === "1") {
-          const p = (await loadBank(store, { includeHidden: true })).find((x) => x.id === a);
-          return p ? json({ item: p }) : fail(404, "Problem not found.");
-        }
-        const [bank, practice, ctx] = await Promise.all([loadBank(store), readPractice(store), practicePlan(store, request)]);
-        const p = bank.find((x) => x.id === a);
-        if (!p) return fail(404, "Problem not found.");
-        const yearList = bank.filter((x) => x.year === p.year);
-        const access = accessForYear(yearList, practice, p.year).get(p.id);
-        const locked = access === "premium" && !ctx.unlocked;
-        if (locked) {
-          if (method === "POST") return fail(403, "This is a premium problem. Unlock premium practice to solve it.");
-          return json({ locked: true, item: { ...listRow(p, access, true), teaser: String(p.description || "").slice(0, 220) }, plan: ctx.plan, signedIn: ctx.signedIn, yearFree: yearList.length ? [...accessForYear(yearList, practice, p.year).values()].filter((v) => v === "free").length : 0 });
-        }
-        if (method === "GET") {
-          const solved = Boolean(ctx.user?.progress?.solved?.includes(p.id));
-          const premium = ctx.unlocked && ctx.access.practice?.enabled !== false && ctx.signedIn;
-          const vis = visibility(p, practice, { premium, solved });
-          const pos = yearList.findIndex((x) => x.id === p.id);
-          const near = (i) => (yearList[i] ? { id: yearList[i].id, title: yearList[i].title } : null);
-          return json({ locked: false, item: { ...publicProblem(p, vis), access }, prev: near(pos - 1), next: near(pos + 1), signedIn: ctx.signedIn, unlocked: ctx.unlocked, plan: ctx.plan });
-        }
-        if (p.kind !== "stdio") return fail(400, "This problem is checked in your browser.");
-        if (!p.languages.includes(body?.language)) return fail(400, "That language isn't allowed for this problem.");
-        const code = str(body?.code, 100000);
-        if (!code.trim()) return fail(400, "Write some code first.");
-        const runner = await readRunner(store);
-        const all = [...p.samples.map((t) => ({ ...t, sample: true })), ...(body?.samplesOnly ? [] : p.cases.map((t) => ({ ...t, sample: false })))];
-        const ran = await mapLimit(all, 6, async (t) => {
-          const r = await compile({ language: body.language, code, stdin: t.input }, runner);
-          const out = r.body || {};
-          const pass = r.statusCode < 400 && !out.error && out.status !== "ERROR" && normOut(out.stdout) === normOut(t.output);
-          const error = out.error || (pass ? "" : String(out.stderr || "").slice(0, 1500));
-          return t.sample ? { sample: true, input: t.input, expected: t.output, got: String(out.stdout ?? "").slice(0, 5000), pass, error } : { sample: false, pass, error: error ? error.slice(0, 300) : "" };
-        });
-        return json({ results: ran, passed: ran.filter((r) => r.pass).length, total: ran.length });
-      }
-      if (b) return fail(404, "Not found.");
-      if (!admin.ok) return deny();
-      if (method === "PUT") {
-        // Upsert, so editing a built-in problem saves a copy that replaces it.
-        const next = cleanProblem(body || {}, a);
-        const copy = [...items];
-        if (idx >= 0) copy[idx] = next;
-        else copy.push(next);
-        await store.set("col:problems", copy);
-        return json({ item: next });
-      }
-      if (method === "DELETE") {
-        await store.set("col:problems", items.filter((x) => x.id !== a));
         return json({ ok: true });
       }
       return fail(405, "Method not allowed.");

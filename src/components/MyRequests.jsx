@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Send } from "lucide-react";
 import { REQUEST_KINDS, useRequests } from "../lib/profile";
 import { buildAdminWaLink } from "../lib/whatsapp";
-import { fmtDay } from "../lib/dataService";
+import { fmtDay } from "../lib/data";
 
 /** Requests this person has sent (school workshop bookings, …), newest first. */
 export default function MyRequests({ user }) {
@@ -18,7 +18,7 @@ export default function MyRequests({ user }) {
         <div className="empty" style={{ marginTop: 14 }}>
           <b>No requests yet</b>
           <span>
-            Booking a workshop for your school? <Link className="linkish" to="/junior#book-workshop">Send a request</Link> and it shows up here.
+            Booking a workshop? Send a request from the <Link className="linkish" to="/junior#book-workshop">school</Link>, <Link className="linkish" to="/colleges#book-workshop">college</Link> or <Link className="linkish" to="/government-exams#book-workshop">government exam</Link> page and it shows up here.
           </span>
         </div>
       ) : (
