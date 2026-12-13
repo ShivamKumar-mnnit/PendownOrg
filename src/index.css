@@ -1081,12 +1081,6 @@ select option {
   @media (max-width: 520px) { .kv { grid-template-columns: 110px 1fr; } }
 
   /* Account: activity that is being built */
-  .act-soon { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-  .act-soon li { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px dashed var(--color-border-strong); border-radius: 12px; color: var(--color-fg-muted); }
-  .act-soon li > svg { flex-shrink: 0; margin-top: 2px; color: var(--color-accent); }
-  .act-soon b { display: block; font-size: 15px; color: var(--color-fg); padding-right: 86px; }
-  .act-soon small { display: block; margin-top: 2px; font-size: 13px; }
-  .act-soon em { position: absolute; top: 12px; right: 12px; font-style: normal; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--color-card-alt); color: var(--color-fg-faint); }
   .act-tabs { display: inline-flex; }
   .modal-back { position: fixed; inset: 0; z-index: 80; background: rgba(10, 12, 28, 0.55); display: grid; place-items: center; padding: 16px; }
   .modal { position: relative; width: 100%; max-width: 480px; max-height: 90vh; overflow: auto; }
@@ -2224,3 +2218,14 @@ a.hx-card:hover .hx-go { opacity: 1; transform: none; }
 .gv-end { border-bottom: 0; border-top: 1px solid var(--color-border); background: linear-gradient(0deg, var(--ab-soft), transparent); }
 .gv-end h2 { max-width: 820px; margin: 10px 0 12px; }
 @media (max-width: 860px) { .gv-hero-grid { grid-template-columns: 1fr; } }
+
+/* Account: activity feed with filter chips */
+.act-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.act-filters .chip small { opacity: 0.75; margin-left: 4px; font-size: 12px; }
+.act-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.act-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--color-border); }
+.act-list li:first-child { border-top: 0; }
+.act-list .tag { white-space: nowrap; }
+.act-text { min-width: 0; overflow-wrap: anywhere; }
+.act-list time { font-size: 12.5px; color: var(--color-fg-muted); white-space: nowrap; }
+@media (max-width: 560px) { .act-list li { grid-template-columns: 1fr; gap: 4px; } }

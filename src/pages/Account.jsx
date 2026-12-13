@@ -1,9 +1,10 @@
 import { Fragment, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
-import { Activity as Activity_, BookOpen, ClipboardList, Crown, LayoutDashboard, LogOut, Receipt, ShieldCheck, Video } from "lucide-react";
+import { Crown, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
 import { Page } from "../components/ui";
 import { auth } from "../lib/auth";
 import { useProfile } from "../lib/profile";
+import ActivityFeed from "../components/ActivityFeed";
 import Announcements from "../components/Announcements";
 import MyDetails from "../components/MyDetails";
 import MyRequests from "../components/MyRequests";
@@ -95,46 +96,8 @@ function Profile({ user, features }) {
         </Link>
       </div>
 
-      <Activity />
+      <ActivityFeed user={user} />
     </Page>
-  );
-}
-
-const ACTIVITY_SOON = [
-  [ClipboardList, "Tests", "Tests you take and your scores"],
-  [Video, "Interviews", "Mock interviews and score cards"],
-  [BookOpen, "Courses", "Lessons you complete"],
-  [Receipt, "Payments", "Purchases and receipts"],
-];
-
-/** Everything the person does on Anobyt. Being built: shows what is coming. */
-function Activity() {
-  return (
-    <section style={{ marginTop: 32 }}>
-      <div className="seg tabs act-tabs" role="tablist" style={{ marginBottom: 14, display: "inline-flex", width: "auto" }}>
-        <button type="button" role="tab" aria-selected="true" className="on">
-          <Activity_ className="h-4 w-4" /> Activity
-        </button>
-      </div>
-      <div className="panel">
-        <div className="empty" style={{ margin: 0 }}>
-          <b>Your activity will show here soon</b>
-          <span>We are building one place for everything you do on Anobyt.</span>
-        </div>
-        <ul className="act-soon">
-          {ACTIVITY_SOON.map(([Icon, t, x]) => (
-            <li key={t}>
-              <Icon className="h-5 w-5" />
-              <span>
-                <b>{t}</b>
-                <small>{x}</small>
-              </span>
-              <em>Coming soon</em>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
   );
 }
 
