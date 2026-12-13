@@ -2,11 +2,13 @@ import { useState } from "react";
 import { ErrorNote, ListState, Loading, Pager, Status } from "../../components/DataState";
 import ProblemForm from "../../components/ProblemForm";
 import { auth } from "../../lib/auth";
-import { diffClass, fmtDay, fmtWhen, itemsOf, label, money, post, put, useData } from "../../lib/data";
+import { del, diffClass, fmtDay, fmtWhen, itemsOf, label, money, post, put, useData } from "../../lib/data";
 import { useAct } from "../../lib/useAct";
+import StudentPicker from "./StudentPicker";
 
 // Admin area on the data service (/admin/**). The server checks every call; these screens
-// only hide what a role cannot do. Only the super admin approves or rejects requests,
+// only hide what a role cannot do. An admin gets only the students, requests and problems of
+// the batches that belong to them (batch.adminEmail); the super admin gets everything. Only the super admin approves or rejects requests,
 // changes prices and removes admin rights. Refunds, suspending and price changes ask first.
 
 // ---------------------------------------------------------------- Overview
@@ -104,7 +106,7 @@ export function Requests({ me }) {
           </button>
         ))}
       </div>
-      {!isSuper && <p className="note">Only the super admin approves or rejects requests.</p>}
+      {!isSuper && <p className="note">Requests of the students in your batches. Only the super admin approves or rejects them.</p>}
       <ErrorNote error={a.err} />
       <ListState state={list} items={itemsOf(list.data)} empty="No requests here">
         {(items) => (
@@ -167,12 +169,12 @@ export function Students({ me }) {
           setPage(0);
         }}
       >
-        <input className="inp" style={{ flex: 1 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email" aria-label="Search students" />
+        <input className="inp" style={{ flex: 1 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={me.role === "SUPERADMIN" ? "Search by name or email" : "Search the students of your batches"} aria-label="Search students" />
         <button type="submit" className="btn sm">
           Search
         </button>
       </form>
-      <ListState state={list} items={itemsOf(list.data)} empty="No students found">
+      <ListState state={list} items={itemsOf(list.data)} empty="No students found" emptyText={me.role === "SUPERADMIN" ? undefined : "You see the students of your own batches. Add them under Batches."}>
         {(items) => (
           <ul className="mini">
             {items.map((s) => (
@@ -452,8 +454,15 @@ export function Problems({ me }) {
   const batches = itemsOf(useData("/admin/batches", { size: 100 }).data);
   const [open, setOpen] = useState(null);
   const [note, setNote] = useState("");
+  const [forBatch, setForBatch] = useState(""); // publish a student's problem for this batch only
   const a = useAct();
-  const decide = (p, s) => a.run(p.id + s, () => put(`/admin/problems/${p.id}/status`, { status: s, note: note.trim() || undefined }), () => (setOpen(null), setNote(""), list.reload()));
+  const toggle = (id) => {
+    setOpen(open === id ? null : id);
+    setNote("");
+    setForBatch("");
+  };
+  const decide = (p, s) =>
+    a.run(p.id + s, () => put(`/admin/problems/${p.id}/status`, { status: s, note: note.trim() || undefined, batchId: (s === "PUBLISHED" && forBatch) || undefined }), () => (toggle(p.id), list.reload()));
   if (adding)
     return (
       <>
@@ -504,10 +513,10 @@ export function Problems({ me }) {
                   <span>
                     <b>{p.title}</b>
                     <small>
-                      <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span> {(p.topics || []).join(", ")} · by {p.authorName} · {(p.testCases || []).length} hidden tests · {p.batchId ? `batch ${batches.find((b) => b.id === p.batchId)?.name || ""}` : "everyone"}
+                      <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span> {(p.topics || []).join(", ")} · by {p.authorName} · {(p.testCases || []).length} hidden tests · {p.batchId ? `batch ${batches.find((b) => b.id === p.batchId)?.name || ""}` : p.status === "PUBLISHED" ? "everyone" : "no batch yet"}
                     </small>
                   </span>
-                  <button type="button" className="btn ghost sm" onClick={() => setOpen(open === p.id ? null : p.id)}>
+                  <button type="button" className="btn ghost sm" onClick={() => toggle(p.id)}>
                     {open === p.id ? "Close" : "Review"}
                   </button>
                 </div>
@@ -531,6 +540,17 @@ export function Problems({ me }) {
                       </a>
                     )}
                     <input className="inp" placeholder="Note to the author (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+                    {p.status !== "PUBLISHED" && !p.batchId && (isSuper || batches.length > 1) && (
+                      <select className="inp" value={forBatch} onChange={(e) => setForBatch(e.target.value)} aria-label="Publish for">
+                        <option value="">{isSuper ? "Publish for every student" : "Publish for the batch of the student"}</option>
+                        {batches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            Publish for batch {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {p.status !== "PUBLISHED" && !isSuper && <small className="note" style={{ margin: 0 }}>Published problems show to the batch only. The super admin can publish for everyone.</small>}
                     <div className="row">
                       {p.status !== "PUBLISHED" && (
                         <button type="button" className="btn sm" disabled={!!a.busy} onClick={() => decide(p, "PUBLISHED")}>
@@ -556,20 +576,32 @@ export function Problems({ me }) {
 
 // ---------------------------------------------------------------- Announcements
 
-export function Announcements() {
+/** An admin announces to one of their batches, the super admin to a batch or to everyone; both can pick single students. */
+export function Announcements({ me }) {
+  const isSuper = me.role === "SUPERADMIN";
   const list = useData("/admin/announcements", { size: 30 });
-  const cats = useData("/categories");
-  const [f, setF] = useState({ title: "", message: "", categoryCodes: [], pinned: false });
+  const batches = useData("/admin/batches", { size: 100 });
+  const myBatches = itemsOf(batches.data);
+  const empty = { title: "", message: "", batchId: "", some: false, picked: [], pinned: false };
+  const [f, setF] = useState(empty);
   const a = useAct();
-  const toggle = (c) => setF({ ...f, categoryCodes: f.categoryCodes.includes(c) ? f.categoryCodes.filter((x) => x !== c) : [...f.categoryCodes, c] });
   return (
     <div className="two" style={{ gap: 20, alignItems: "start" }}>
       <form
         className="panel"
         onSubmit={(e) => {
           e.preventDefault();
-          a.run("new", () => post("/admin/announcements", { ...f, title: f.title.trim(), message: f.message.trim(), status: "PUBLISHED" }), () => {
-            setF({ title: "", message: "", categoryCodes: [], pinned: false });
+          if (f.some && !f.picked.length) return; // an empty list would mean everyone
+          const body = {
+            title: f.title.trim(),
+            message: f.message.trim(),
+            batchId: f.batchId || undefined,
+            studentIds: f.some ? f.picked.map((s) => s.userId) : [],
+            pinned: f.pinned,
+            status: "PUBLISHED",
+          };
+          a.run("new", () => post("/admin/announcements", body), () => {
+            setF(empty);
             list.reload();
           });
         }}
@@ -581,21 +613,39 @@ export function Announcements() {
         </label>
         <label className="lbl">
           Message
-          <textarea className="inp" rows={3} maxLength={2000} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} />
+          <textarea className="inp" rows={3} required maxLength={2000} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} />
         </label>
-        <p className="lbl" style={{ marginBottom: 6 }}>For (none = everyone)</p>
-        <div className="pick">
-          {itemsOf(cats.data).map((c) => (
-            <button key={c.code} type="button" className={`chip${f.categoryCodes.includes(c.code) ? " on" : ""}`} onClick={() => toggle(c.code)}>
-              {c.name}
-            </button>
-          ))}
-        </div>
+        <label className="lbl">
+          For
+          <select className="inp" required={!isSuper} value={f.batchId} onChange={(e) => setF({ ...f, batchId: e.target.value, some: false, picked: [] })}>
+            <option value="">{isSuper ? "All students" : "Choose a batch…"}</option>
+            {myBatches.map((b) => (
+              <option key={b.id} value={b.id}>
+                Batch: {b.name}
+              </option>
+            ))}
+          </select>
+          {!isSuper && <small>{batches.data && !myBatches.length ? "Create a batch first, under Batches." : "Only members of the batch see it."}</small>}
+        </label>
+        <ErrorNote error={batches.error} onRetry={batches.reload} />
+        {(isSuper || f.batchId) && (
+          <div role="radiogroup" aria-label="Who gets it" className="row" style={{ marginTop: 10, gap: 16 }}>
+            {[
+              [false, f.batchId ? "Whole batch" : "Everyone"],
+              [true, "Selected students"],
+            ].map(([some, text]) => (
+              <label key={text} className="row" style={{ gap: 8 }}>
+                <input type="radio" name="ann-who" checked={f.some === some} onChange={() => setF({ ...f, some })} /> {text}
+              </label>
+            ))}
+          </div>
+        )}
+        {f.some && <StudentPicker key={f.batchId} batchId={f.batchId} picked={f.picked} onChange={(picked) => setF((x) => ({ ...x, picked }))} />}
         <label className="row" style={{ marginTop: 10, gap: 8 }}>
           <input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /> Pin to the top
         </label>
         <ErrorNote error={a.err} />
-        <button type="submit" className="btn" disabled={!!a.busy} style={{ marginTop: 12 }}>
+        <button type="submit" className="btn" disabled={!!a.busy || (f.some && !f.picked.length)} style={{ marginTop: 12 }}>
           Publish
         </button>
       </form>
@@ -606,13 +656,21 @@ export function Announcements() {
             <ul className="mini">
               {items.map((x) => (
                 <li key={x.id}>
-                  <b>
-                    {x.pinned && "📌 "}
-                    {x.title}
-                  </b>
-                  <small>
-                    {x.message} · {(x.categoryCodes || []).map(label).join(", ") || "Everyone"} · <Status value={x.status} />
-                  </small>
+                  <div className="mini-row">
+                    <span>
+                      <b>
+                        {x.pinned && "📌 "}
+                        {x.title}
+                      </b>
+                      <small>
+                        {x.message} · {x.batchId ? `Batch ${myBatches.find((b) => b.id === x.batchId)?.name || ""}` : x.studentIds?.length ? "" : "Everyone"}
+                        {x.studentIds?.length ? ` ${x.studentIds.length} selected student${x.studentIds.length === 1 ? "" : "s"}` : ""} · <Status value={x.status} />
+                      </small>
+                    </span>
+                    <button type="button" className="linkish" disabled={!!a.busy} onClick={() => confirm(`Delete “${x.title}”?`) && a.run("del", () => del(`/admin/announcements/${x.id}`), list.reload)}>
+                      Delete
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>

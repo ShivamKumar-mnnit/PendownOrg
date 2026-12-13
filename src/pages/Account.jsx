@@ -4,6 +4,7 @@ import { Activity as Activity_, BookOpen, ClipboardList, Crown, LayoutDashboard,
 import { Page } from "../components/ui";
 import { auth } from "../lib/auth";
 import { useProfile } from "../lib/profile";
+import Announcements from "../components/Announcements";
 import MyDetails from "../components/MyDetails";
 import MyRequests from "../components/MyRequests";
 import { ROLE_LABELS, homeFor, isAdminRole, logout, useAccount } from "../lib/account";
@@ -47,6 +48,8 @@ function Profile({ user, features }) {
           </button>
         </div>
       </div>
+
+      <Announcements />
 
       <div className="two" style={{ gap: 20, alignItems: "start" }}>
         <MyDetails user={user} profile={profile}>

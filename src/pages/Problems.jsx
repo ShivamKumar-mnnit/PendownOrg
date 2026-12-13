@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Bookmark, Code2, Plus, Search, Users } from "lucide-react";
 import { Page } from "../components/ui";
 import { ErrorNote, ListState, Loading, Pager, Status } from "../components/DataState";
+import Announcements from "../components/Announcements";
 import ProblemForm from "../components/ProblemForm";
 import { DoneTick, ProblemMarks, withMarks } from "../components/ProblemMarks";
 import { useAccount } from "../lib/account";
@@ -184,6 +185,7 @@ function AllProblems({ batchId, setBatch }) {
       </section>
 
       <aside className="pr-side">
+        <Announcements />
         <div className="panel">
           <h3 className="dash-h">Your progress</h3>
           {stats.loading && !stats.data ? <Loading /> : stats.error ? <ErrorNote error={stats.error} onRetry={stats.reload} /> : <Progress s={stats.data} />}

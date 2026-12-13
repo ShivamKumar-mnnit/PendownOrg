@@ -4,16 +4,18 @@ import { data, del, fmtDay, itemsOf, label, post, put, useData } from "../../lib
 import { useAct } from "../../lib/useAct";
 
 // Batches: create, share a join link, add students by email or Excel. Problems for a batch are
-// added under Problems. A CLOSED batch is private: students cannot join it from the public list.
+// added under Problems. A batch belongs to one admin (adminEmail, the admin who created it); only
+// the super admin sees all batches and can hand one over. A CLOSED batch is private: students cannot join it from the public list.
 
-export function Batches() {
+export function Batches({ me }) {
+  const isSuper = me.role === "SUPERADMIN";
   const list = useData("/admin/batches", { size: 100 });
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(null);
   return (
     <section className="panel">
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-        <p className="note" style={{ margin: 0 }}>Only members of a batch see its problems.</p>
+        <p className="note" style={{ margin: 0 }}>{isSuper ? "All batches. Only members of a batch see its problems." : "Your batches. Only their members see the problems you add."}</p>
         <button type="button" className="btn sm" onClick={() => setAdding(!adding)}>
           {adding ? "Cancel" : "+ Create a batch"}
         </button>
@@ -30,13 +32,14 @@ export function Batches() {
                     <small>
                       {[label(b.categoryCode), b.schedule, `from ${fmtDay(b.startDate)}`, `${b.memberCount}/${b.capacity} seats`].filter(Boolean).join(" · ")} ·{" "}
                       {b.status === "CLOSED" ? <span className="tag">Private</span> : <Status value={b.status} />}
+                      {isSuper && ` · admin: ${b.adminEmail || "nobody"}`}
                     </small>
                   </span>
                   <button type="button" className="btn ghost sm" onClick={() => setOpen(open === b.id ? null : b.id)}>
                     {open === b.id ? "Close" : "Manage"}
                   </button>
                 </div>
-                {open === b.id && <Manage b={b} onChange={list.reload} />}
+                {open === b.id && <Manage b={b} isSuper={isSuper} onChange={list.reload} />}
               </li>
             ))}
           </ul>
@@ -115,11 +118,12 @@ const RESULT = [
   ["noSeat", "No seat left", "bad"],
 ];
 
-function Manage({ b, onChange }) {
+function Manage({ b, isSuper, onChange }) {
   const base = `/admin/batches/${b.id}`;
   const members = useData(`${base}/members`);
   const invites = useData(`${base}/invites`);
   const [emails, setEmails] = useState("");
+  const [owner, setOwner] = useState(b.adminEmail || "");
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState(false);
   const a = useAct();
@@ -168,6 +172,18 @@ function Manage({ b, onChange }) {
   return (
     <div className="work-form">
       <ErrorNote error={a.err} />
+      {isSuper && (
+        <>
+          <label className="lbl">
+            Admin of this batch
+            <small>Email of the admin account. Empty: only the super admin sees this batch.</small>
+            <input className="inp" type="email" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="admin@example.com" />
+          </label>
+          <button type="button" className="btn sm" disabled={!!a.busy || owner.trim().toLowerCase() === (b.adminEmail || "")} onClick={() => a.run("owner", () => put(base, { ...b, adminEmail: owner.trim() || undefined }), onChange)}>
+            {a.busy === "owner" ? "Saving…" : "Save admin"}
+          </button>
+        </>
+      )}
       {active && (
         <>
           <b>Join link</b>
