@@ -10,7 +10,7 @@ export default function StudentPicker({ batchId, picked, onChange }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const list = useData(batchId ? `/admin/batches/${batchId}/members` : "/admin/students", batchId ? undefined : { q: query, page, size: 20 });
+  const list = useData(batchId ? `/admin/batches/${batchId}/members` : "/admin/students", batchId ? undefined : { q: query, role: "USER", page, size: 20 });
   const text = q.trim().toLowerCase();
   const shown = itemsOf(list.data).filter((s) => !batchId || `${s.name || ""} ${s.email || ""}`.toLowerCase().includes(text));
   const ids = new Set(picked.map((s) => s.userId));

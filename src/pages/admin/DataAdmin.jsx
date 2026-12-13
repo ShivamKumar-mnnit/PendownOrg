@@ -151,15 +151,42 @@ export function Requests({ me }) {
 
 // ---------------------------------------------------------------- Students
 
+const ROLE_NAMES = { ADMIN: "Admin", SUPER_ADMIN: "Super admin" };
+
 export function Students({ me }) {
+  const isSuper = me.role === "SUPERADMIN";
+  const [role, setRole] = useState(isSuper ? "USER" : "");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState(null);
-  const list = useData("/admin/students", { q: query, page, size: 20 });
+  const list = useData("/admin/students", { q: query, role, page, size: 20 });
   if (open) return <StudentDetail userId={open} me={me} onBack={() => setOpen(null)} />;
   return (
     <section className="panel">
+      {isSuper && (
+        <div className="row" role="group" aria-label="Show" style={{ marginBottom: 12, gap: 8 }}>
+          {[
+            ["USER", "Only students"],
+            ["ADMIN", "Only admins"],
+            ["", "Everyone"],
+          ].map(([key, text]) => (
+            <button
+              key={text}
+              type="button"
+              className={`chip${role === key ? " on" : ""}`}
+              aria-pressed={role === key}
+              onClick={() => {
+                setRole(key);
+                setPage(0);
+              }}
+            >
+              {text}
+            </button>
+          ))}
+          {list.data && <span className="note" style={{ margin: 0 }}>{list.data.totalItems} found</span>}
+        </div>
+      )}
       <form
         className="row"
         style={{ marginBottom: 12 }}
@@ -169,12 +196,12 @@ export function Students({ me }) {
           setPage(0);
         }}
       >
-        <input className="inp" style={{ flex: 1 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={me.role === "SUPERADMIN" ? "Search by name or email" : "Search the students of your batches"} aria-label="Search students" />
+        <input className="inp" style={{ flex: 1 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={isSuper ? "Search by name or email" : "Search the students of your batches"} aria-label="Search students" />
         <button type="submit" className="btn sm">
           Search
         </button>
       </form>
-      <ListState state={list} items={itemsOf(list.data)} empty="No students found" emptyText={me.role === "SUPERADMIN" ? undefined : "You see the students of your own batches. Add them under Batches."}>
+      <ListState state={list} items={itemsOf(list.data)} empty={role === "ADMIN" ? "No admins found" : "No students found"} emptyText={isSuper ? undefined : "You see the students of your own batches. Add them under Batches."}>
         {(items) => (
           <ul className="mini">
             {items.map((s) => (
@@ -182,7 +209,8 @@ export function Students({ me }) {
                 <span>
                   <b>{s.name}</b>
                   <small>
-                    {s.email} · {label(s.categoryCode) || "No type yet"} {s.education?.institution ? `· ${s.education.institution}` : ""}
+                    {s.email} · {ROLE_NAMES[s.role] ? `${ROLE_NAMES[s.role]} · ` : ""}
+                    {label(s.categoryCode) || "No type yet"} {s.education?.institution ? `· ${s.education.institution}` : ""}
                   </small>
                 </span>
                 <button type="button" className="btn ghost sm" onClick={() => setOpen(s.userId)}>
@@ -246,6 +274,8 @@ function StudentDetail({ userId, me, onBack }) {
               <dd>{p.phone}</dd>
             </>
           )}
+          <dt>Role</dt>
+          <dd>{ROLE_NAMES[p.role] || "Student"}</dd>
           <dt>Type</dt>
           <dd>{label(p.categoryCode) || "—"}</dd>
           {p.education?.institution && (
