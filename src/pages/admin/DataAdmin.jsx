@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ErrorNote, ListState, Loading, Pager, Status } from "../../components/DataState";
 import ProblemForm from "../../components/ProblemForm";
 import { auth } from "../../lib/auth";
-import { del, diffClass, fmtDay, fmtWhen, itemsOf, label, money, post, put, useData } from "../../lib/data";
+import { del, diffClass, fmtDay, fmtWhen, get, itemsOf, label, money, post, put, useData } from "../../lib/data";
 import { useAct } from "../../lib/useAct";
 import StudentPicker from "./StudentPicker";
 
@@ -606,13 +606,40 @@ export function Problems({ me }) {
 
 // ---------------------------------------------------------------- Announcements
 
-/** An admin announces to one of their batches, the super admin to a batch or to everyone; both can pick single students. */
+// Audiences the super admin can pick without a batch. The server knows only "everyone" and
+// "these account ids", so "all students" and "all admins" send the ids of the accounts that
+// exist now: people who sign up or become admin later won't get it.
+const AUDIENCES = [
+  ["all", "Everyone (students and admins)"],
+  ["students", "All students"],
+  ["admins", "All admins"],
+  ["some", "Selected accounts"],
+];
+const ROLES_FOR = { students: ["USER"], admins: ["ADMIN", "SUPER_ADMIN"] };
+const MAX_RECIPIENTS = 1000; // the server's limit on studentIds
+
+/** Every account id with one of these roles (GET /admin/students?role=…, page by page). */
+async function idsWithRoles(roles) {
+  const ids = new Set();
+  for (const role of roles) {
+    for (let page = 0; ; page++) {
+      const r = await get("/admin/students", { role, page, size: 100 });
+      itemsOf(r).forEach((s) => ids.add(s.userId));
+      if (ids.size > MAX_RECIPIENTS) throw new Error(`More than ${MAX_RECIPIENTS} accounts: choose "Everyone" or a batch instead.`);
+      if (!r?.totalPages || page + 1 >= r.totalPages) break;
+    }
+  }
+  if (!ids.size) throw new Error("No accounts found for this audience.");
+  return [...ids];
+}
+
+/** An admin announces to one of their batches, the super admin to a batch, everyone, all students, all admins or chosen accounts. */
 export function Announcements({ me }) {
   const isSuper = me.role === "SUPERADMIN";
   const list = useData("/admin/announcements", { size: 30 });
   const batches = useData("/admin/batches", { size: 100 });
   const myBatches = itemsOf(batches.data);
-  const empty = { title: "", message: "", batchId: "", some: false, picked: [], pinned: false };
+  const empty = { title: "", message: "", batchId: "", to: "all", some: false, picked: [], pinned: false };
   const [f, setF] = useState(empty);
   const a = useAct();
   return (
@@ -622,15 +649,19 @@ export function Announcements({ me }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (f.some && !f.picked.length) return; // an empty list would mean everyone
-          const body = {
-            title: f.title.trim(),
-            message: f.message.trim(),
-            batchId: f.batchId || undefined,
-            studentIds: f.some ? f.picked.map((s) => s.userId) : [],
-            pinned: f.pinned,
-            status: "PUBLISHED",
+          const byRole = !f.batchId && ROLES_FOR[f.to];
+          const send = async () => {
+            const studentIds = byRole ? await idsWithRoles(byRole) : f.some ? f.picked.map((s) => s.userId) : [];
+            return post("/admin/announcements", {
+              title: f.title.trim(),
+              message: f.message.trim(),
+              batchId: f.batchId || undefined,
+              studentIds,
+              pinned: f.pinned,
+              status: "PUBLISHED",
+            });
           };
-          a.run("new", () => post("/admin/announcements", body), () => {
+          a.run("new", send, () => {
             setF(empty);
             list.reload();
           });
@@ -647,21 +678,45 @@ export function Announcements({ me }) {
         </label>
         <label className="lbl">
           For
-          <select className="inp" required={!isSuper} value={f.batchId} onChange={(e) => setF({ ...f, batchId: e.target.value, some: false, picked: [] })}>
-            <option value="">{isSuper ? "All students" : "Choose a batch…"}</option>
-            {myBatches.map((b) => (
-              <option key={b.id} value={b.id}>
-                Batch: {b.name}
-              </option>
-            ))}
+          <select
+            className="inp"
+            required={!isSuper}
+            value={f.batchId ? `b:${f.batchId}` : isSuper ? f.to : ""}
+            onChange={(e) => {
+              const v = e.target.value;
+              const batchId = v.startsWith("b:") ? v.slice(2) : "";
+              setF({ ...f, batchId, to: batchId ? "all" : v, some: !batchId && v === "some", picked: [] });
+            }}
+          >
+            {isSuper ? (
+              <optgroup label="Everybody">
+                {AUDIENCES.map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
+              </optgroup>
+            ) : (
+              <option value="">Choose a batch…</option>
+            )}
+            {myBatches.length > 0 && (
+              <optgroup label="Batches">
+                {myBatches.map((b) => (
+                  <option key={b.id} value={`b:${b.id}`}>
+                    Batch: {b.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           {!isSuper && <small>{batches.data && !myBatches.length ? "Create a batch first, under Batches." : "Only members of the batch see it."}</small>}
+          {isSuper && !f.batchId && ROLES_FOR[f.to] && <small>Goes to the {f.to === "admins" ? "admins and super admins" : "students"} who have an account now.</small>}
         </label>
         <ErrorNote error={batches.error} onRetry={batches.reload} />
-        {(isSuper || f.batchId) && (
+        {f.batchId && (
           <div role="radiogroup" aria-label="Who gets it" className="row" style={{ marginTop: 10, gap: 16 }}>
             {[
-              [false, f.batchId ? "Whole batch" : "Everyone"],
+              [false, "Whole batch"],
               [true, "Selected students"],
             ].map(([some, text]) => (
               <label key={text} className="row" style={{ gap: 8 }}>
@@ -694,7 +749,7 @@ export function Announcements({ me }) {
                       </b>
                       <small>
                         {x.message} · {x.batchId ? `Batch ${myBatches.find((b) => b.id === x.batchId)?.name || ""}` : x.studentIds?.length ? "" : "Everyone"}
-                        {x.studentIds?.length ? ` ${x.studentIds.length} selected student${x.studentIds.length === 1 ? "" : "s"}` : ""} · <Status value={x.status} />
+                        {x.studentIds?.length ? ` ${x.studentIds.length} account${x.studentIds.length === 1 ? "" : "s"}` : ""} · <Status value={x.status} />
                       </small>
                     </span>
                     <button type="button" className="linkish" disabled={!!a.busy} onClick={() => confirm(`Delete “${x.title}”?`) && a.run("del", () => del(`/admin/announcements/${x.id}`), list.reload)}>

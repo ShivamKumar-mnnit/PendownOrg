@@ -2,6 +2,15 @@ import { useState } from "react";
 import { ListState, Pager } from "../../components/DataState";
 import { itemsOf, useData } from "../../lib/data";
 
+// Role filter for the super admin's search (GET /admin/students?role=…; no role = everybody).
+const ROLE_TABS = [
+  ["USER", "Students"],
+  ["ADMIN", "Admins"],
+  ["SUPER_ADMIN", "Super admins"],
+  ["", "All accounts"],
+];
+const ROLE_TAG = { USER: ["Student", ""], ADMIN: ["Admin", "med"], SUPER_ADMIN: ["Super admin", "prem"] };
+
 /**
  * Choose students one by one. With a batch: its members. Without (super admin): every student, searched on the server.
  * `picked` is a list of { userId, name }.
@@ -10,7 +19,8 @@ export default function StudentPicker({ batchId, picked, onChange }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const list = useData(batchId ? `/admin/batches/${batchId}/members` : "/admin/students", batchId ? undefined : { q: query, role: "USER", page, size: 20 });
+  const [role, setRole] = useState("USER");
+  const list = useData(batchId ? `/admin/batches/${batchId}/members` : "/admin/students", batchId ? undefined : { q: query || undefined, role: role || undefined, page, size: 20 });
   const text = q.trim().toLowerCase();
   const shown = itemsOf(list.data).filter((s) => !batchId || `${s.name || ""} ${s.email || ""}`.toLowerCase().includes(text));
   const ids = new Set(picked.map((s) => s.userId));
@@ -23,6 +33,25 @@ export default function StudentPicker({ batchId, picked, onChange }) {
   };
   return (
     <div style={{ marginTop: 8 }}>
+      {!batchId && (
+        <div className="seg" role="tablist" aria-label="Account type" style={{ marginBottom: 8, flexWrap: "wrap" }}>
+          {ROLE_TABS.map(([r, t]) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={role === r}
+              className={role === r ? "on" : ""}
+              onClick={() => {
+                setRole(r);
+                setPage(0);
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="row" style={{ gap: 8 }}>
         <input
           className="inp"
@@ -56,7 +85,7 @@ export default function StudentPicker({ batchId, picked, onChange }) {
           )}
         </span>
       </div>
-      <ListState state={list} items={shown} empty="No students found">
+      <ListState state={list} items={shown} empty={batchId || role === "USER" ? "No students found" : "No accounts found"}>
         {(items) => (
           <ul className="mini batch-people">
             {items.map((s) => (
@@ -65,6 +94,11 @@ export default function StudentPicker({ batchId, picked, onChange }) {
                   <input type="checkbox" checked={ids.has(s.userId)} onChange={(e) => onChange(e.target.checked ? add([s]) : without([s]))} />
                   <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <b>{s.name || s.email}</b>
+                    {ROLE_TAG[s.role] && (
+                      <span className={`tag ${ROLE_TAG[s.role][1]}`} style={{ marginLeft: 6 }}>
+                        {ROLE_TAG[s.role][0]}
+                      </span>
+                    )}
                     <br />
                     <small>{s.email}</small>
                   </span>
