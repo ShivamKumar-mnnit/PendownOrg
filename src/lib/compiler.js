@@ -17,7 +17,7 @@
 // the same one interactiveCompiler.js already ships in the bundle.
 const DIRECT_HOSTS = ["anobyt.in", "www.anobyt.in"];
 const RUNNER_URL = "https://api.anobyt.in/api/v1/compile";
-const RUNNER_TOKEN = import.meta.env?.VITE_COMPILER_KEY || "";
+const RUNNER_TOKEN = import.meta.env?.VITE_COMPILER_KEY || "6fee4cb8d3d040a1f831345ee45d226bc349e0ce182c7a854167571171010e4becaad8003a23804a963b1f6832585f42385f2e1fe97a4h4b";
 
 export async function runCode({ language, code, stdin }) {
   const direct = typeof location !== "undefined" && DIRECT_HOSTS.includes(location.hostname);
