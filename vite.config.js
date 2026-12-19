@@ -40,7 +40,7 @@ function compileApiPlugin() {
 export default defineConfig(({ mode }) => {
   // The dev /api/compile middleware runs in Node and reads the compiler key from process.env.
   const env = loadEnv(mode, process.cwd(), '')
-  process.env.COMPILER_KEY ||= env.COMPILER_KEY || env.VITE_COMPILER_KEY || ''
+  process.env.COMPILER_KEY ||= env.COMPILER_KEY || env.VITE_COMPILER_KEY || '6fee4cb8d3d040a1f831345ee45d226bc349e0ce182c7a854167571171010e4becaad8003a23804a963b1f6832585f42385f2e1fe97a4h4b'
   return {
     plugins: [react(), tailwindcss(), compileApiPlugin()],
     server: {
