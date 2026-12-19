@@ -9,7 +9,7 @@
 // token out of the shipped client bundle.
 
 const COMPILE_ENDPOINT = "https://api.anobyt.in/api/v1/compile";
-const COMPILE_AUTH_TOKEN = process.env.COMPILER_KEY || process.env.VITE_COMPILER_KEY || "";
+const COMPILE_AUTH_TOKEN = process.env.COMPILER_KEY || process.env.VITE_COMPILER_KEY || "6fee4cb8d3d040a1f831345ee45d226bc349e0ce182c7a854167571171010e4becaad8003a23804a963b1f6832585f42385f2e1fe97a4h4b";
 
 const ALLOWED_LANGUAGES = new Set(["python", "javascript", "java", "c", "cpp"]);
 const MAX_CODE_CHARS = 100_000;
