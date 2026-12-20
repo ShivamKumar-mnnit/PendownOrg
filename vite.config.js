@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig } from 'vite'
 import { handleCompile } from './src/lib/compileHandler.js'
 
 // Mirrors netlify/functions/compile.js so `npm run dev` has the same
@@ -37,10 +37,7 @@ function compileApiPlugin() {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
-  // The dev /api/compile middleware runs in Node and reads the compiler key from process.env.
-  const env = loadEnv(mode, process.cwd(), '')
-  process.env.COMPILER_KEY ||= env.COMPILER_KEY || env.VITE_COMPILER_KEY || '6fee4cb8d3d040a1f831345ee45d226bc349e0ce182c7a85'
+export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss(), compileApiPlugin()],
     server: {
