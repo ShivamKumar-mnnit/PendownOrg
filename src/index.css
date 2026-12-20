@@ -1903,7 +1903,7 @@ select option {
 .meter { height: 6px; border-radius: 99px; background: var(--color-card-alt); overflow: hidden; margin: 6px 0 3px; }
 .meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-solid); }
 .mini { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; }
-ul.mini { align-items: stretch; }
+ul.mini, ol.mini { align-items: stretch; }
 ul.mini .inp { width: 100%; }
 .mini li { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--color-border); }
 .mini li:last-child { border-bottom: 0; }
@@ -2012,6 +2012,17 @@ ul.mini .inp { width: 100%; }
 .att-opt i, .sol-opts i { font-style: normal; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--color-border-strong); font-weight: 700; font-size: 13px; flex: none; }
 .att-opt.on { border-color: var(--color-accent-solid); background: var(--ab-soft); }
 .att-opt.on i { background: var(--color-accent-solid); color: #fff; border-color: transparent; }
+.att-code { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; align-items: start; }
+.att-code-left { max-height: 640px; overflow-y: auto; }
+@media (max-width: 1100px) { .att-code { grid-template-columns: 1fr; } .att-code-left { max-height: none; } }
+.att-q { min-width: 0; }
+.mcq-edit { display: grid; grid-template-columns: auto auto 1fr auto; gap: 10px; align-items: center; margin-bottom: 8px; }
+.mcq-verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; }
+.mcq-verdict.good { color: var(--color-accent-emerald); }
+.mcq-verdict.bad { color: #e5484d; }
+.q-marks { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--color-fg-muted); white-space: nowrap; }
+ul.mini .q-marks .inp, ol.mini .q-marks .inp { width: 70px; padding: 6px 8px; }
+.bank { max-height: 360px; overflow-y: auto; }
 @media (max-width: 760px) { .att { grid-template-columns: 1fr; } .att-nav { position: static; grid-template-columns: repeat(8, 1fr); } }
 .res-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .res-score { text-align: center; }

@@ -6,6 +6,7 @@ import { CheckCircle2, ChevronLeft, Play, Send, XCircle } from "lucide-react";
 import { Page } from "../components/ui";
 import { ErrorNote, Loading, Status } from "../components/DataState";
 import RunOutput from "../components/RunOutput";
+import Statement from "../components/Statement";
 import RequireAuth from "../components/RequireAuth";
 import { DoneTick, ProblemMarks, withMarks } from "../components/ProblemMarks";
 import { runCode } from "../lib/compiler";
@@ -208,48 +209,6 @@ function Workspace({ p: loaded }) {
         {runErr && <p className="note bad">{runErr}</p>}
         {run && <RunOutput result={run} language={lang} />}
       </section>
-    </div>
-  );
-}
-
-function Statement({ p }) {
-  return (
-    <div className="statement">
-      <p style={{ whiteSpace: "pre-wrap" }}>{p.statement}</p>
-      {p.inputFormat && (
-        <>
-          <h4>Input format</h4>
-          <p style={{ whiteSpace: "pre-wrap" }}>{p.inputFormat}</p>
-        </>
-      )}
-      {p.outputFormat && (
-        <>
-          <h4>Output format</h4>
-          <p style={{ whiteSpace: "pre-wrap" }}>{p.outputFormat}</p>
-        </>
-      )}
-      {p.constraints && (
-        <>
-          <h4>Constraints</h4>
-          <p style={{ whiteSpace: "pre-wrap" }}>{p.constraints}</p>
-        </>
-      )}
-      {(p.examples || []).map((s, i) => (
-        <div key={i} className="sample">
-          <h4>Example {i + 1}</h4>
-          <div className="sample-io">
-            <div>
-              <small>Input</small>
-              <pre>{s.input || " "}</pre>
-            </div>
-            <div>
-              <small>Output</small>
-              <pre>{s.output || " "}</pre>
-            </div>
-          </div>
-        </div>
-      ))}
-      {p.authorName && <p className="note" style={{ fontSize: 13 }}>Added by {p.authorName}</p>}
     </div>
   );
 }

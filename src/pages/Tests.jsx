@@ -94,7 +94,7 @@ function TestList() {
                 <b>{t.title}</b>
                 {t.description && <small>{t.description}</small>}
                 <span className="test-meta">
-                  <Clock className="h-3.5 w-3.5" /> {t.durationMinutes} min · {t.questionCount} questions{t.subject ? ` · ${t.subject}` : ""}
+                  <Clock className="h-3.5 w-3.5" /> {t.durationMinutes} min · {t.questionCount} questions{t.codingQuestionCount ? ` (${t.codingQuestionCount} coding)` : ""}{t.subject ? ` · ${t.subject}` : ""}
                 </span>
                 {t.myAttempts > 0 && <span className="test-meta">Taken {t.myAttempts}×</span>}
               </Link>
@@ -120,7 +120,7 @@ function Results() {
                 <span>
                   <b>{r.testTitle}</b>
                   <small>
-                    {r.score}/{r.maxScore} · {Math.round(r.percentage)}% · accuracy {Math.round(r.accuracy)}% · {fmtDay(r.createdAt)}
+                    {r.judging && <span className="tag med">Checking code</span>} {r.score}/{r.maxScore} · {Math.round(r.percentage)}% · accuracy {Math.round(r.accuracy)}% · {fmtDay(r.createdAt)}
                   </small>
                 </span>
                 <Link className="linkish" to={`/tests/result/${r.attemptId}`}>

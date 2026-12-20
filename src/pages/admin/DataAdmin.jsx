@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ErrorNote, ListState, Loading, Pager, Status } from "../../components/DataState";
-import ProblemForm from "../../components/ProblemForm";
+import QuestionForm from "../../components/QuestionForm";
 import { auth } from "../../lib/auth";
 import { del, diffClass, fmtDay, fmtWhen, get, itemsOf, label, money, post, put, useData } from "../../lib/data";
 import { useAct } from "../../lib/useAct";
+import McqsAdmin from "./McqsAdmin";
 import StudentPicker from "./StudentPicker";
 
 // Admin area on the data service (/admin/**). The server checks every call; these screens
@@ -473,14 +474,15 @@ export function Plans({ me }) {
   );
 }
 
-// ---------------------------------------------------------------- Problems
+// ---------------------------------------------------------------- Problems and MCQs
 
 export function Problems({ me }) {
   const isSuper = me.role === "SUPERADMIN";
+  const [kind, setKind] = useState("coding"); // or "mcq"
   const [status, setStatus] = useState("PENDING_REVIEW");
   const [adding, setAdding] = useState(false);
   const [batchId, setBatchId] = useState("");
-  const list = useData("/admin/problems", { status, batchId, size: 30 });
+  const list = useData(kind === "coding" ? "/admin/problems" : null, { status, batchId, size: 30 });
   const batches = itemsOf(useData("/admin/batches", { size: 100 }).data);
   const [open, setOpen] = useState(null);
   const [note, setNote] = useState("");
@@ -499,11 +501,13 @@ export function Problems({ me }) {
         <button type="button" className="linkish" onClick={() => (setAdding(false), list.reload())}>
           ← Back to the list
         </button>
-        <ProblemForm
+        <QuestionForm
+          kind={kind}
           admin
           superAdmin={isSuper}
-          intro={isSuper ? "Add a problem for every student or for one batch. It goes live at once." : "Add a problem for one batch. It goes live at once; only members of the batch see it."}
-          onDone={() => (setAdding(false), setStatus("PUBLISHED"), list.reload())}
+          codingIntro={isSuper ? "Add a problem for every student or for one batch. It goes live at once." : "Add a problem for one batch. It goes live at once; only members of the batch see it."}
+          mcqIntro={isSuper ? "Add an MCQ for every student or for one batch. It goes live at once." : "Add an MCQ for one batch. It goes live at once; only members of the batch see it."}
+          onDone={(_, added) => (setAdding(false), setKind(added), setStatus("PUBLISHED"), list.reload())}
         />
       </>
     );
@@ -511,15 +515,16 @@ export function Problems({ me }) {
     <section className="panel">
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
         <div className="pick">
-          {[
-            ["PENDING_REVIEW", "In review"],
-            ["PUBLISHED", "Published"],
-            ["REJECTED", "Rejected"],
-          ].map(([s, t]) => (
-            <button key={s} type="button" className={`chip${status === s ? " on" : ""}`} onClick={() => setStatus(s)}>
-              {t}
-            </button>
-          ))}
+          <span className="langs" role="group" aria-label="Kind of question">
+            {[
+              ["coding", "Coding problems"],
+              ["mcq", "MCQs"],
+            ].map(([k, t]) => (
+              <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => (setKind(k), setOpen(null))}>
+                {t}
+              </button>
+            ))}
+          </span>
           <select className="inp" style={{ width: "auto" }} value={batchId} onChange={(e) => setBatchId(e.target.value)} aria-label="Batch">
             <option value="">All batches</option>
             {batches.map((b) => (
@@ -530,8 +535,24 @@ export function Problems({ me }) {
           </select>
         </div>
         <button type="button" className="btn sm" onClick={() => setAdding(true)}>
-          + Add a problem
+          + Add a question
         </button>
+      </div>
+      {kind === "mcq" ? (
+        <McqsAdmin key={batchId} isSuper={isSuper} batches={batches} status={status} setStatus={setStatus} batchId={batchId} />
+      ) : (
+      <>
+      <div className="pick" style={{ marginBottom: 12 }}>
+        {[
+          ["PENDING_REVIEW", "In review"],
+          ["PUBLISHED", "Published"],
+          ["ARCHIVED", "For tests only"],
+          ["REJECTED", "Rejected"],
+        ].map(([s, t]) => (
+          <button key={s} type="button" className={`chip${status === s ? " on" : ""}`} onClick={() => setStatus(s)}>
+            {t}
+          </button>
+        ))}
       </div>
       <ErrorNote error={a.err} />
       <ListState state={list} items={itemsOf(list.data)} empty="Nothing here">
@@ -587,6 +608,11 @@ export function Problems({ me }) {
                           Publish
                         </button>
                       )}
+                      {p.status === "PUBLISHED" && (
+                        <button type="button" className="btn ghost sm" disabled={!!a.busy} onClick={() => decide(p, "ARCHIVED")} title="Students can't practise it, but tests can use it">
+                          Keep for tests only
+                        </button>
+                      )}
                       {p.status !== "REJECTED" && (
                         <button type="button" className="btn ghost sm" disabled={!!a.busy} onClick={() => decide(p, "REJECTED")}>
                           Reject
@@ -600,6 +626,8 @@ export function Problems({ me }) {
           </ul>
         )}
       </ListState>
+      </>
+      )}
     </section>
   );
 }

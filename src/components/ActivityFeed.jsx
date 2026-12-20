@@ -13,12 +13,13 @@ const PAGE = 50;
 
 /** Activity types (data service ActivityType) by filter tab. Everything else is "more". */
 const PROBLEM_TYPES = ["PROBLEM_ADDED", "PROBLEM_ATTEMPTED", "PROBLEM_SOLVED"];
-const LEARNING_TYPES = ["TEST_STARTED", "TEST_SUBMITTED", "RESOURCE_COMPLETED", "STUDY_TASK_COMPLETED", "PROJECT_ENROLLED", "PROJECT_SUBMITTED", "PROJECT_COMPLETED", "DOUBT_SUBMITTED"];
+const LEARNING_TYPES = ["MCQ_SOLVED", "TEST_STARTED", "TEST_SUBMITTED", "RESOURCE_COMPLETED", "STUDY_TASK_COMPLETED", "PROJECT_ENROLLED", "PROJECT_SUBMITTED", "PROJECT_COMPLETED", "DOUBT_SUBMITTED"];
 
 const KIND = {
   PROBLEM_ADDED: "Problem added",
   PROBLEM_ATTEMPTED: "Problem attempted",
   PROBLEM_SOLVED: "Problem solved",
+  MCQ_SOLVED: "MCQ solved",
   TEST_STARTED: "Test started",
   TEST_SUBMITTED: "Test submitted",
   RESOURCE_COMPLETED: "Lesson",
@@ -65,6 +66,7 @@ const NOUNS = {
   "government/jobs": "a government job",
   "government/results": "a government result",
   "learning-tracks": "a learning track",
+  mcqs: "an MCQ",
   mentors: "a mentor",
   "plan-features": "a plan feature",
   plans: "a plan",
@@ -79,6 +81,7 @@ const NOUNS = {
 /** Specific admin endpoints: [method, path pattern after /api/v1/admin/, text]. */
 const ROUTES = [
   ["PUT", /^problems\/([^/]+)\/status$/, "Reviewed a problem (published or rejected it)"],
+  ["PUT", /^mcqs\/[^/]+\/status$/, "Reviewed an MCQ (published or rejected it)"],
   ["POST", /^requests\/[^/]+\/approve$/, "Approved a request"],
   ["POST", /^requests\/[^/]+\/reject$/, "Rejected a request"],
   ["POST", /^batches\/[^/]+\/members(\/emails)?$/, "Added students to a batch"],

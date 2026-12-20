@@ -12,13 +12,13 @@ import { isGovHost } from "../lib/govExams";
 
 // Tool pages where the floating promo/chat buttons would sit on top of the
 // editor and its output.
-const NO_FLOATERS = ["/compiler", "/problem", "/assessment", "/tests/", "/admin", "/mentor", "/account", "/courses/tcs-codevita"];
+const NO_FLOATERS = ["/compiler", "/problem", "/assessment", "/admin", "/mentor", "/account", "/courses/tcs-codevita"];
 
 export default function Layout() {
   const { pathname } = useLocation();
   // Also hidden on course and event pages, where they would cover the unlock and registration forms.
   const showFloaters =
-    !NO_FLOATERS.some((p) => pathname === p || pathname.startsWith(p + "/")) && !/^\/(courses|talks)\/./.test(pathname);
+    !NO_FLOATERS.some((p) => pathname === p || pathname.startsWith(p + "/")) && !/^\/(courses|talks|tests)\/./.test(pathname);
   // Anobyt Junior (schools) and the government exam page (colleges) are not for
   // placement-seeking students, so the placement promos stay off them.
   const forSchools = pathname === "/junior" || pathname === "/government-exams" || (isGovHost() && pathname === "/");

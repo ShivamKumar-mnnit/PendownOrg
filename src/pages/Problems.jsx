@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Bookmark, Code2, Plus, Search, Users } from "lucide-react";
+import { Bookmark, Code2, ListChecks, Plus, Search, Users } from "lucide-react";
 import { Page } from "../components/ui";
 import { ErrorNote, ListState, Loading, Pager, Status } from "../components/DataState";
 import Announcements from "../components/Announcements";
-import ProblemForm from "../components/ProblemForm";
+import McqPractice, { MyMcqs } from "../components/McqPractice";
+import QuestionForm from "../components/QuestionForm";
 import { DoneTick, ProblemMarks, withMarks } from "../components/ProblemMarks";
 import { useAccount } from "../lib/account";
 import { DIFFS, diffClass, itemsOf, label, useData } from "../lib/data";
@@ -12,11 +13,13 @@ import { usePageSEO } from "../lib/seo";
 
 // Coding problems, LeetCode style. Admins add problems (students can add some too; they go
 // live once an admin publishes them). Run goes to the compiler, Submit to the data service.
+// MCQs have their own tab; they are answered in the list, without an editor.
 
 const TABS = [
-  ["all", "All problems", Code2],
-  ["mine", "My problems", Users],
-  ["add", "Add a problem", Plus],
+  ["all", "Coding problems", Code2],
+  ["mcq", "MCQs", ListChecks],
+  ["mine", "My questions", Users],
+  ["add", "Add a question", Plus],
 ];
 
 export default function Problems() {
@@ -34,8 +37,8 @@ export default function Problems() {
       <div className="admin-top">
         <div>
           <span className="eyebrow">Practice</span>
-          <h1 style={{ fontSize: 34, marginTop: 8 }}>Coding problems</h1>
-          <p className="note" style={{ marginTop: 4 }}>Pick a problem, write your code, run it with your own input and submit it against hidden tests.</p>
+          <h1 style={{ fontSize: 34, marginTop: 8 }}>Coding problems and MCQs</h1>
+          <p className="note" style={{ marginTop: 4 }}>Solve coding problems in the editor and submit them against hidden tests, or practise MCQs with instant answers.</p>
         </div>
         <Link className="btn ghost" to="/compiler">
           Open the compiler
@@ -61,8 +64,14 @@ export default function Problems() {
             ))}
           </div>
           {tab === "all" && <AllProblems batchId={params.get("batch") || ""} setBatch={(id) => setParams(id ? { batch: id } : {}, { replace: true })} />}
-          {tab === "mine" && <MyProblems />}
-          {tab === "add" && <ProblemForm onDone={() => setParams({ tab: "mine" })} />}
+          {tab === "mcq" && <McqPractice />}
+          {tab === "mine" && (
+            <>
+              <MyProblems />
+              <MyMcqs />
+            </>
+          )}
+          {tab === "add" && <QuestionForm onDone={() => setParams({ tab: "mine" })} />}
         </>
       )}
     </Page>

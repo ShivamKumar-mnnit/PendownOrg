@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CheckCircle2, Clock, MinusCircle, XCircle } from "lucide-react";
 import { Page } from "../components/ui";
 import { ErrorNote, Loading } from "../components/DataState";
 import RequireAuth from "../components/RequireAuth";
-import { label, post, put, useData } from "../lib/data";
+import { get, label, post, put, useData } from "../lib/data";
 import { usePageSEO } from "../lib/seo";
 
 // One mock test: details, then the attempt (countdown until expiresAt, answers saved as you
 // go, submitted by itself when the time is over), then the result with solutions.
 // Starting again resumes the running attempt and does not use another test of the plan.
+// A test can mix MCQs, numbers and coding questions. Only coding questions get an editor; their
+// code is judged after submitting, and the result page follows until that is done.
+
+const CodeQuestion = lazy(() => import("../components/CodeQuestion"));
+const LANG_NAMES = { c: "C", cpp: "C++", java: "Java", python: "Python", javascript: "JavaScript" };
 
 export default function TestAttempt({ resultOnly = false }) {
   return <RequireAuth>{resultOnly ? <ResultPage /> : <TestPage />}</RequireAuth>;
@@ -57,7 +62,10 @@ function TestPage() {
           <dt>Time</dt>
           <dd>{t.durationMinutes} minutes</dd>
           <dt>Questions</dt>
-          <dd>{t.questionCount}</dd>
+          <dd>
+            {t.questionCount}
+            {t.codingQuestionCount > 0 && `, ${t.codingQuestionCount} of them coding`}
+          </dd>
           {t.myAttempts > 0 && (
             <>
               <dt>Your attempts</dt>
@@ -102,10 +110,13 @@ function Attempt({ attempt, onDone }) {
   const saveTimer = useRef(null);
   const latest = useRef(answers);
   const submitted = useRef(false);
+  const [drafts] = useState(() => new Map()); // code per question and language, see CodeQuestion
+  const [cleared, setCleared] = useState(0);
   const end = new Date(attempt.expiresAt).getTime();
   const left = end - now;
   const qs = attempt.questions || [];
   const q = qs[i];
+  const hasCode = qs.some((x) => x.type === "CODING");
 
   const submit = useCallback(
     async (auto = false) => {
@@ -152,8 +163,16 @@ function Attempt({ attempt, onDone }) {
   }
   const answered = (qq) => {
     const a = answers[qq.id];
-    return a && ((a.options && a.options.length) || (a.number !== undefined && a.number !== null && a.number !== ""));
+    return a && (!!a.code?.trim() || (a.options && a.options.length) || (a.number !== undefined && a.number !== null && a.number !== ""));
   };
+  function clear(qq) {
+    if (qq.type === "CODING") {
+      if (!confirm("Remove your code for this question?")) return;
+      for (const k of [...drafts.keys()]) if (k.startsWith(qq.id + ":")) drafts.delete(k);
+      setCleared((n) => n + 1);
+    }
+    answer(qq.id, qq.type === "SINGLE_CHOICE" || qq.type === "MULTIPLE_CHOICE" ? { options: [] } : {});
+  }
   function pick(qq, key) {
     const cur = answers[qq.id]?.options || [];
     const options = qq.type === "MULTIPLE_CHOICE" ? (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]) : [key];
@@ -161,7 +180,7 @@ function Attempt({ attempt, onDone }) {
   }
 
   return (
-    <Page narrow={1100}>
+    <Page narrow={hasCode ? 1440 : 1100}>
       <div className="att-top">
         <b>{attempt.title}</b>
         <span className="note" style={{ margin: 0 }}>{saving}</span>
@@ -192,7 +211,16 @@ function Attempt({ attempt, onDone }) {
               {q.topic && <span className="tag">{q.topic}</span>}
             </div>
             <p className="att-text">{q.text}</p>
-            {q.type === "NUMERIC" ? (
+            {q.imageUrl && <img src={q.imageUrl} alt="" style={{ maxWidth: "100%", borderRadius: 10, marginBottom: 12 }} />}
+            {q.type === "CODING" ? (
+              q.coding ? (
+                <Suspense fallback={<Loading text="Loading the editor…" />}>
+                  <CodeQuestion key={`${q.id}:${cleared}`} q={q} answer={answers[q.id]} onAnswer={(v) => answer(q.id, v)} drafts={drafts} />
+                </Suspense>
+              ) : (
+                <p className="note bad">This problem could not be loaded. Continue with the other questions.</p>
+              )
+            ) : q.type === "NUMERIC" ? (
               <input
                 className="inp"
                 type="number"
@@ -220,7 +248,7 @@ function Attempt({ attempt, onDone }) {
                 Previous
               </button>
               {answered(q) && (
-                <button type="button" className="linkish" onClick={() => answer(q.id, q.type === "NUMERIC" ? {} : { options: [] })}>
+                <button type="button" className="linkish" onClick={() => clear(q)}>
                   Clear answer
                 </button>
               )}
@@ -246,7 +274,42 @@ function ResultPage() {
 
 const yours = (a) => (!a || a.empty ? "Not answered" : a.options?.length ? a.options.join(", ") : a.number !== undefined ? String(a.number) : "Not answered");
 
-function Result({ r }) {
+/** Follows the result while code is being judged. Network errors are tried again. */
+function useJudged(first) {
+  const [r, setR] = useState(first);
+  const id = r.result?.attemptId;
+  const judging = !!r.result?.judging;
+  useEffect(() => {
+    if (!judging) return;
+    let on = true;
+    let timer;
+    const tick = async () => {
+      try {
+        const next = await get(`/tests/results/${id}`);
+        if (on) setR(next);
+      } catch {
+        /* next round */
+      }
+      if (on) timer = setTimeout(tick, 3000);
+    };
+    timer = setTimeout(tick, 3000);
+    return () => {
+      on = false;
+      clearTimeout(timer);
+    };
+  }, [id, judging]);
+  return r;
+}
+
+const OUTCOME = {
+  CORRECT: ["good", "free", "Correct"],
+  WRONG: ["bad", "adv", "Wrong"],
+  UNATTEMPTED: ["", "draft", "Not answered"],
+  PENDING: ["", "med", "Checking"],
+};
+
+function Result({ r: first }) {
+  const r = useJudged(first);
   const res = r.result || {};
   return (
     <Page narrow={980}>
@@ -257,7 +320,12 @@ function Result({ r }) {
         <div>
           <span className="eyebrow">Result</span>
           <h1 style={{ fontSize: 28, margin: "8px 0 4px" }}>{res.testTitle}</h1>
-          {r.rank && (
+          {res.judging && (
+            <p className="note" role="status" style={{ margin: "0 0 4px" }}>
+              Checking your code: {res.pending} question{res.pending === 1 ? "" : "s"} left. This page updates by itself; your score can still go up.
+            </p>
+          )}
+          {r.rank && !res.judging && (
             <p className="note" style={{ margin: 0 }}>
               Rank {r.rank} of {r.participants}
             </p>
@@ -266,7 +334,7 @@ function Result({ r }) {
         <div className="res-score">
           <b>{Math.round(res.percentage ?? 0)}%</b>
           <span>
-            {res.score}/{res.maxScore} marks
+            {res.score}/{res.maxScore} marks{res.judging ? " so far" : ""}
           </span>
         </div>
       </div>
@@ -297,10 +365,10 @@ function Result({ r }) {
           <h3 className="dash-h">By topic</h3>
           <ul className="usage">
             {res.topics.map((t) => (
-              <li key={t.subject + t.topic}>
+              <li key={`${t.subject}/${t.topic}`}>
                 <div className="usage-top">
                   <b>
-                    {t.topic} <small style={{ color: "var(--color-fg-faint)", fontWeight: 400 }}>· {t.subject}</small>
+                    {t.topic || "Other questions"} {t.subject && <small style={{ color: "var(--color-fg-faint)", fontWeight: 400 }}>· {t.subject}</small>}
                   </b>
                   <span>
                     {t.correct}/{t.total}
@@ -318,11 +386,12 @@ function Result({ r }) {
         <section style={{ marginTop: 20 }}>
           <h3 style={{ fontSize: 20 }}>Solutions</h3>
           {r.solutions.map((s, n) => (
-            <div key={s.questionId} className={`panel sol ${s.outcome === "CORRECT" ? "good" : s.outcome === "WRONG" ? "bad" : ""}`}>
+            <div key={s.questionId} className={`panel sol ${OUTCOME[s.outcome]?.[0] || ""}`}>
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <b>Question {n + 1}</b>
-                <span className={`tag ${s.outcome === "CORRECT" ? "free" : s.outcome === "WRONG" ? "adv" : "draft"}`}>
-                  {label(s.outcome)} · {s.marks} marks
+                <span className={`tag ${OUTCOME[s.outcome]?.[1] || "draft"}`}>
+                  {OUTCOME[s.outcome]?.[2] || label(s.outcome)}
+                  {s.outcome !== "PENDING" && ` · ${s.marks} marks`}
                 </span>
               </div>
               <p className="att-text">{s.text}</p>
@@ -335,7 +404,8 @@ function Result({ r }) {
                   ))}
                 </ul>
               )}
-              <p className="note" style={{ marginBottom: 0 }}>
+              {s.type === "CODING" && <CodeSolution s={s} />}
+              {s.type !== "CODING" && <p className="note" style={{ marginBottom: 0 }}>
                 Your answer: <b>{yours(s.yourAnswer)}</b>
                 {s.correctNumber !== undefined && s.correctNumber !== null && (s.options || []).length === 0 && (
                   <>
@@ -343,12 +413,36 @@ function Result({ r }) {
                     · Correct: <b>{s.correctNumber}</b>
                   </>
                 )}
-              </p>
+              </p>}
               {s.explanation && <p style={{ whiteSpace: "pre-wrap" }}>{s.explanation}</p>}
             </div>
           ))}
         </section>
       )}
     </Page>
+  );
+}
+
+/** The student's program and how it was judged. */
+function CodeSolution({ s }) {
+  if (!s.yourAnswer?.code) return <p className="note" style={{ marginBottom: 0 }}>You didn't write code for this question.</p>;
+  const j = s.judge;
+  return (
+    <>
+      <p className="note" style={{ marginTop: 0 }}>
+        {LANG_NAMES[s.yourAnswer.language] || s.yourAnswer.language}
+        {j?.verdict && s.outcome !== "PENDING" && (
+          <>
+            {" · "}
+            <b>{label(j.verdict)}</b> · {j.passedTests}/{j.totalTests} tests passed
+          </>
+        )}
+      </p>
+      <details>
+        <summary className="linkish">Show your code</summary>
+        <pre className="out">{s.yourAnswer.code}</pre>
+      </details>
+      {j?.message && s.outcome !== "PENDING" && <pre className="out">{j.message}</pre>}
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
+  ClipboardCheck,
   Code2,
   Gauge,
   History,
@@ -25,7 +26,8 @@ const TABS = [
   ["requests", "Requests", InboxIcon, data("Requests")],
   ["students", "Students", Users, data("Students")],
   ["plans", "Plans and prices", BadgeIndianRupee, data("Plans")],
-  ["problems", "Problems", Code2, data("Problems")],
+  ["problems", "Problems and MCQs", Code2, data("Problems")],
+  ["tests", "Tests", ClipboardCheck, lazy(() => import("./admin/MockTestsAdmin"))],
   ["announcements", "Announcements", Megaphone, data("Announcements")],
   ["batches", "Batches", Layers, data("Batches")],
   ["audit", "Audit log", History, data("Audit")],

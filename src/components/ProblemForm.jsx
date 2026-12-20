@@ -31,8 +31,8 @@ function Pairs({ rows, setRows, outKey, title }) {
   );
 }
 
-export default function ProblemForm({ onDone, intro, admin = false, superAdmin = false }) {
-  const [f, setF] = useState({ title: "", statement: "", difficulty: "EASY", topics: "", inputFormat: "", outputFormat: "", constraints: "", leetcodeUrl: "", editorial: "", batchId: "" });
+export default function ProblemForm({ onDone, intro, admin = false, superAdmin = false, batchId = "" }) {
+  const [f, setF] = useState({ title: "", statement: "", difficulty: "EASY", topics: "", inputFormat: "", outputFormat: "", constraints: "", leetcodeUrl: "", editorial: "", batchId });
   const batches = useData(admin ? "/admin/batches" : null, { size: 100 });
   const [examples, setExamples] = useState([emptyPair("output")]);
   const [cases, setCases] = useState([emptyPair("expectedOutput"), emptyPair("expectedOutput")]);
