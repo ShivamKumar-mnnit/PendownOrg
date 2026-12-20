@@ -18,6 +18,7 @@ import {
   Trophy,
   UserRound,
   Users,
+  Video,
 } from "lucide-react";
 import { COMPANIES } from "../lib/companies";
 
@@ -25,6 +26,7 @@ import { COMPANIES } from "../lib/companies";
 //
 // - "Prepare" opens the "Who are you?" chooser (TRACKS). Picking a track remembers it
 //   (lib/track.js); that track's most important links then head the services panel.
+// - "Interview" is a short list (INTERVIEW), also a group in the services panel.
 // - "Pricing" is a plain link. The bar shows nothing else.
 // - The 9-dot button next to the logo opens the services panel (SERVICES), with search.
 
@@ -73,7 +75,15 @@ export const TRACKS = [
   { id: "corporate", emoji: "💼", title: "Working professionals", desc: "Switch roles or upskill at work", soon: true },
 ];
 
-export const MENUS = [{ label: "Prepare", chooser: true, match: ["/prepare", "/junior", "/colleges", "/government-exams"] }];
+const INTERVIEW = [
+  { to: "/book", icon: Video, title: "Online Interview", desc: "1:1 mock interview with a professional" },
+  { to: "/assessments", icon: ClipboardCheck, title: "Assessment", desc: "Live, upcoming and past assessments" },
+];
+
+export const MENUS = [
+  { label: "Prepare", chooser: true, match: ["/prepare", "/junior", "/colleges", "/government-exams"] },
+  { label: "Interview", items: INTERVIEW, match: ["/book", "/assessments"] },
+];
 
 // Plain links in the bar, after the menus. No "Home": the logo goes home.
 export const AFTER = [{ to: "/pricing", title: "Pricing", icon: BadgeIndianRupee }];
@@ -91,6 +101,7 @@ export const SERVICES = [
       { emoji: "💼", title: "Working professionals", desc: "Corporate switch programme", soon: true },
     ],
   },
+  { title: "Interview", icon: Video, items: INTERVIEW },
   {
     title: "Practice",
     icon: Code2,
@@ -128,7 +139,7 @@ export const SERVICES = [
     ],
   },
   { title: "Mentor area", icon: ShieldCheck, who: "mentor", items: [{ to: "/mentor", icon: ShieldCheck, title: "Mentor area", desc: "Doubts, reviews and sessions" }] },
-  { title: "Admin", icon: ShieldCheck, who: "admin", items: [{ to: "/admin", icon: ShieldCheck, title: "Admin area", desc: "Students, plans, requests and more" }] },
+  { title: "Admin", icon: ShieldCheck, who: "admin", items: [{ to: "/admin", icon: ShieldCheck, title: "Admin area", desc: "Students, plans, requests and more" }, { to: "/assessments/dashboard", icon: LayoutDashboard, title: "Assessment dashboard", desc: "Create assessments, scores and analytics" }] },
   {
     title: "Anobyt",
     icon: Info,

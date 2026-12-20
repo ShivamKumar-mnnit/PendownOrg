@@ -25,6 +25,12 @@ const Problem = lazy(() => import("./pages/Problem"));
 const JoinBatch = lazy(() => import("./pages/JoinBatch"));
 const Prepare = lazy(() => import("./pages/Prepare"));
 const Pricing = lazy(() => import("./pages/Pricing"));
+const Assessments = lazy(() => import("./pages/assessments/List"));
+const AssessmentDetail = lazy(() => import("./pages/assessments/Detail"));
+const AssessmentDashboard = lazy(() => import("./pages/assessments/Dashboard"));
+const AssessmentBuilder = lazy(() => import("./pages/assessments/Builder"));
+const AssessmentManage = lazy(() => import("./pages/assessments/Manage"));
+const AssessmentTake = lazy(() => import("./pages/assessments/Take"));
 const Tests = lazy(() => import("./pages/Tests"));
 const TestAttempt = lazy(() => import("./pages/TestAttempt"));
 const Mentor = lazy(() => import("./pages/Mentor"));
@@ -86,6 +92,14 @@ export default function App() {
           <Route path="/verify-email" element={<Navigate to="/login" replace />} />
           <Route path="/reset-password" element={<Navigate to="/forgot-password" replace />} />
           <Route path="/placement" element={lazyPage(<Placement />)} />
+          <Route path="/assessments" element={lazyPage(<Assessments />)} />
+          <Route path="/assessments/dashboard" element={<RequireAuth admin>{lazyPage(<AssessmentDashboard />)}</RequireAuth>} />
+          <Route path="/assessments/new" element={<RequireAuth admin>{lazyPage(<AssessmentBuilder />)}</RequireAuth>} />
+          <Route path="/assessments/:id" element={lazyPage(<AssessmentDetail />)} />
+          <Route path="/assessments/:id/build" element={<RequireAuth admin>{lazyPage(<AssessmentBuilder />)}</RequireAuth>} />
+          <Route path="/assessments/:id/manage" element={<RequireAuth admin>{lazyPage(<AssessmentManage />)}</RequireAuth>} />
+          <Route path="/assessment" element={<Navigate to="/assessments" replace />} />
+          {/* The older server-hosted tests (admin area, TestsAdmin). */}
           <Route
             path="/assessment/:id"
             element={
@@ -129,6 +143,8 @@ export default function App() {
         <Route path="/signup" element={lazyPage(<Login mode="signup" />)} />
         <Route path="/forgot-password" element={lazyPage(<Login mode="forgot" />)} />
         <Route path="/auth/callback" element={lazyPage(<AuthCallback />)} />
+        {/* Taking an assessment: full screen, without the site header, footer and popups. */}
+        <Route path="/assessments/:id/take" element={<ErrorBoundary><RequireAuth>{lazyPage(<AssessmentTake />)}</RequireAuth></ErrorBoundary>} />
         {/* The coding round fills the screen, without the site header and footer. */}
         <Route path="/courses/tcs-codevita/solve/:id" element={<ErrorBoundary>{lazyPage(<CodevitaArena />)}</ErrorBoundary>} />
       </Routes>

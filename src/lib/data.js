@@ -55,13 +55,13 @@ const qs = (query) => {
   return s ? "?" + s : "";
 };
 
-async function send(path, { method, body, query, token, form }) {
+async function send(base, path, { method, body, query, token, form }) {
   const headers = { Accept: "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined && !form) headers["Content-Type"] = "application/json";
   let res;
   try {
-    res = await fetch(BASE + path + qs(query), { method, headers, body: form || (body === undefined ? undefined : JSON.stringify(body)) });
+    res = await fetch(base + path + qs(query), { method, headers, body: form || (body === undefined ? undefined : JSON.stringify(body)) });
   } catch {
     throw new DataError(0, null);
   }
@@ -70,15 +70,11 @@ async function send(path, { method, body, query, token, form }) {
   return data;
 }
 
-/**
- * Calls the data service. `path` starts after /api/v1, e.g. "/plans".
- * @param {string} path
- * @param {{ method?: string, body?: any, query?: object, form?: FormData, auth?: boolean }} [opts]
- */
-export async function data(path, { method = "GET", body, query, form, auth = true } = {}) {
+/** A function that calls one service. The assessment service (assessments.js) uses it too. */
+export const createClient = (base) => async (path, { method = "GET", body, query, form, auth = true } = {}) => {
   const token = auth && hasSession() ? await getAccessToken() : null;
   try {
-    return await send(path, { method, body, query, form, token });
+    return await send(base, path, { method, body, query, form, token });
   } catch (e) {
     // An admin who lost the role: let the admin area refresh the token and close itself.
     if (e.status === 403 && path.startsWith("/admin/") && typeof window !== "undefined") window.dispatchEvent(new Event("anobyt:admin-forbidden"));
@@ -87,9 +83,15 @@ export async function data(path, { method = "GET", body, query, form, auth = tru
     if (currentAccessToken() === token) await forceRefresh().catch(() => {});
     const fresh = currentAccessToken();
     if (!fresh) throw e;
-    return send(path, { method, body, query, form, token: fresh });
+    return send(base, path, { method, body, query, form, token: fresh });
   }
-}
+};
+
+/**
+ * Calls the data service. `path` starts after /api/v1, e.g. "/plans".
+ * Options: { method, body, query, form, auth }.
+ */
+export const data = createClient(BASE);
 
 export const get = (path, query) => data(path, { query });
 export const post = (path, body) => data(path, { method: "POST", body: body ?? {} });
@@ -103,7 +105,10 @@ export const itemsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
  * Loads `path` (null skips loading). Returns { data, error, loading, reload }.
  * `query` is compared by value, so an inline object is fine.
  */
-export function useData(path, query) {
+export const useData = (path, query) => useRequest(data, path, query);
+
+/** The same for another service: `request` comes from createClient. */
+export function useRequest(request, path, query) {
   const key = path ? path + qs(query) : null;
   const [state, setState] = useState({ data: null, error: null, loading: !!key });
   const [bump, setBump] = useState(0);
@@ -115,14 +120,14 @@ export function useData(path, query) {
     }
     let on = true;
     setState((s) => ({ ...s, loading: true, error: null }));
-    data(key).then(
+    request(key).then(
       (d) => on && setState({ data: d, error: null, loading: false }),
       (e) => on && setState({ data: null, error: e, loading: false }),
     );
     return () => {
       on = false;
     };
-  }, [key, bump]);
+  }, [request, key, bump]);
   return { ...state, reload };
 }
 

@@ -12,7 +12,7 @@ import { isGovHost } from "../lib/govExams";
 
 // Tool pages where the floating promo/chat buttons would sit on top of the
 // editor and its output.
-const NO_FLOATERS = ["/compiler", "/problem", "/assessment", "/admin", "/mentor", "/account", "/courses/tcs-codevita"];
+const NO_FLOATERS = ["/compiler", "/problem", "/assessment", "/assessments", "/admin", "/mentor", "/account", "/courses/tcs-codevita"];
 
 export default function Layout() {
   const { pathname } = useLocation();

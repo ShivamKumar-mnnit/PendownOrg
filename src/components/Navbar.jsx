@@ -184,6 +184,15 @@ function MegaMenu({ menu, open, active, onOpen, onClose, onToggle }) {
         <div className="mega" ref={panelRef} style={{ transform: shift ? `translateX(${shift}px)` : undefined }}>
           {menu.chooser ? (
             <Chooser onPick={onClose} />
+          ) : menu.items ? (
+            <div className="mega-list">
+              {menu.items.map((it) => (
+                <NavLink key={it.to} to={it.to} end className={({ isActive }) => (isActive ? "on" : "")} onClick={onClose}>
+                  <CardIcon item={it} />
+                  {it.title}
+                </NavLink>
+              ))}
+            </div>
           ) : (
             <div className={`mega-in cols-${menu.columns.length}`}>
               {menu.columns.map((col, i) => (
@@ -453,7 +462,16 @@ function MobileMenu({ pathname, current, user, onClose }) {
                     <Chooser onPick={onClose} />
                   </div>
                 )}
-                {open && !m.chooser && (
+                {open && m.items && (
+                  <div className="mob-panel">
+                    <div className="mob-grid">
+                      {m.items.map((it) => (
+                        <Card key={it.to} item={it} onPick={onClose} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {open && m.columns && (
                   <div className="mob-panel">
                     {m.columns.flat().map((s, i) =>
                       s.promo ? null : (

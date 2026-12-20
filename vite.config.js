@@ -57,6 +57,13 @@ export default defineConfig(() => {
           rewrite: (p) => p.replace(/^\/data-api/, ''),
           configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
         },
+        // Set ASSESSMENT_API=http://localhost:8082 to use an assessment service on this computer.
+        '/assessment-api': {
+          target: process.env.ASSESSMENT_API || 'https://assessment.anobyt.in',
+          changeOrigin: true,
+          rewrite: (p) => p.replace(/^\/assessment-api/, ''),
+          configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
+        },
       },
     },
   }

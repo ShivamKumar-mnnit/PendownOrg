@@ -14,7 +14,8 @@ import { useIsDark } from "../lib/useIsDark";
 // Loaded on demand (CodeMirror is large), so tests with MCQs only never download it.
 
 /** @param drafts Map kept by the test page: code by `question:language`, so switching loses nothing. */
-export default function CodeQuestion({ q, answer, onAnswer, drafts }) {
+/** @param ask Shows a question and resolves to true or false. Browser dialogs close the full screen, so full-screen tests pass their own. */
+export default function CodeQuestion({ q, answer, onAnswer, drafts, ask = async (text) => confirm(text) }) {
   const p = q.coding;
   const isDark = useIsDark();
   const key = (l) => `${q.id}:${l}`;
@@ -68,7 +69,7 @@ export default function CodeQuestion({ q, answer, onAnswer, drafts }) {
               </option>
             ))}
           </select>
-          <button type="button" className="linkish" onClick={() => confirm("Reset to the starter code?") && changeCode(starter(lang))}>
+          <button type="button" className="linkish" onClick={async () => (await ask("Reset to the starter code?")) && changeCode(starter(lang))}>
             Reset code
           </button>
         </div>
