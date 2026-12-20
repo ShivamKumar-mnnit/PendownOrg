@@ -7,6 +7,7 @@ import { isAdminRole, useAccount } from "../../lib/account";
 import { aget, entryApi, fmtMinutes, fmtTime, ms, num, nextStep, plural, useAssess, useServerNow } from "../../lib/assessments";
 import { fmtWhen } from "../../lib/data";
 import { usePageSEO } from "../../lib/seo";
+import { Tile } from "./Analytics";
 import { Crumbs, EntryAction, PhaseTag } from "./parts";
 
 // One assessment for students. This is the page the admin shares.
@@ -82,16 +83,16 @@ export default function Detail() {
   const phase = now < ms(a.startsAt) ? "UPCOMING" : now < ms(a.endsAt) ? "ONGOING" : "ENDED";
   const step = nextStep(a, entry, now);
   const facts = [
-    [CalendarDays, "Test opens", fmtWhen(a.startsAt)],
-    [Hourglass, "Press Start before", fmtWhen(a.startWindowEndsAt)],
-    [Clock, "Duration", fmtMinutes(a.durationMinutes)],
-    [Timer, "Enroll before", fmtWhen(a.enrollEndsAt)],
-    [ListChecks, "Questions", a.questionCount],
-    [Trophy, "Total marks", num(a.totalMarks)],
+    [CalendarDays, "t3", "Test opens", fmtWhen(a.startsAt)],
+    [Hourglass, "t4", "Press Start before", fmtWhen(a.startWindowEndsAt)],
+    [Clock, "t5", "Duration", fmtMinutes(a.durationMinutes)],
+    [Timer, "t7", "Enroll before", fmtWhen(a.enrollEndsAt)],
+    [ListChecks, "t2", "Questions", a.questionCount],
+    [Trophy, "t6", "Total marks", num(a.totalMarks)],
   ];
 
   return (
-    <Page narrow={1000}>
+    <Page>
       <Crumbs items={[["Assessments", "/assessments"], [a.title]]} />
       <header className="as-hero">
         <div className="as-hero-main">
@@ -119,49 +120,39 @@ export default function Detail() {
       )}
       {step.kind === "missed" && <p className="note bad">The time to start this test is over.</p>}
 
+      <div className="tiles as-facts">
+        {facts.map(([icon, tone, label, value]) => (
+          <Tile key={label} icon={icon} tone={tone} label={label} value={value} />
+        ))}
+      </div>
       <div className="as-detail">
-        <div>
-          <section className="panel">
-            <h2 className="as-h2">About this assessment</h2>
-            <p className="as-text">{a.description || "No description."}</p>
-            {a.instructions && (
-              <>
-                <h2 className="as-h2" style={{ marginTop: 22 }}>Instructions</h2>
-                <p className="as-text">{a.instructions}</p>
-              </>
-            )}
-          </section>
-          <section className="panel">
-            <h2 className="as-h2">Before you start</h2>
-            <ul className="as-rules">
-              <li>
-                <Camera className="h-4 w-4" /> You need a working camera and microphone. Both stay on during the test.
-              </li>
-              <li>
-                <Maximize className="h-4 w-4" /> The test runs in full screen. Leaving it more than 5 times submits your test.
-              </li>
-              <li>
-                <Timer className="h-4 w-4" /> Finish in one go. Your time runs from the moment you start, and the test is submitted when it is over.
-              </li>
-              <li>
-                <ShieldCheck className="h-4 w-4" /> Your answers are saved while you work.
-              </li>
-            </ul>
-          </section>
-        </div>
-        <aside className="panel as-facts">
-          <h2 className="as-h2">Details</h2>
-          <dl>
-            {facts.map(([Icon, k, v]) => (
-              <div key={k}>
-                <dt>
-                  <Icon className="h-4 w-4" /> {k}
-                </dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </aside>
+        <section className="panel">
+          <h2 className="as-h2">About this assessment</h2>
+          <p className="as-text">{a.description || "No description."}</p>
+          {a.instructions && (
+            <>
+              <h2 className="as-h2" style={{ marginTop: 22 }}>Instructions</h2>
+              <p className="as-text">{a.instructions}</p>
+            </>
+          )}
+        </section>
+        <section className="panel">
+          <h2 className="as-h2">Before you start</h2>
+          <ul className="as-rules">
+            <li>
+              <Camera className="h-4 w-4" /> You need a working camera and microphone. Both stay on during the test.
+            </li>
+            <li>
+              <Maximize className="h-4 w-4" /> The test runs in full screen. Leaving it more than 5 times submits your test.
+            </li>
+            <li>
+              <Timer className="h-4 w-4" /> Finish in one go. Your time runs from the moment you start, and the test is submitted when it is over.
+            </li>
+            <li>
+              <ShieldCheck className="h-4 w-4" /> Your answers are saved while you work.
+            </li>
+          </ul>
+        </section>
       </div>
     </Page>
   );

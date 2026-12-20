@@ -85,7 +85,7 @@ export default function List() {
   );
 
   return (
-    <Page narrow={1140}>
+    <Page>
       <header className="as-head">
         <div>
           <h1>Assessments</h1>

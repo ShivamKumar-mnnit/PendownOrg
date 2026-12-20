@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ClipboardCheck, Clock, FileCheck2, Plus, Radio, Search, Star, Users } from "lucide-react";
+import { CalendarDays, ClipboardCheck, FileCheck2, Hourglass, Plus, Search, Star, Users } from "lucide-react";
 import { Page } from "../../components/ui";
 import { Empty, ErrorNote, Loading, Pager } from "../../components/DataState";
 import { num, plural, useAssess } from "../../lib/assessments";
@@ -24,10 +24,9 @@ export default function Dashboard() {
   const items = itemsOf(list.data);
   const n = d.data;
   const top = n?.mostTaken || [];
-  const most = Math.max(1, ...top.map((x) => x.submissions));
 
   return (
-    <Page narrow={1240}>
+    <Page>
       <Crumbs items={[["Assessments", "/assessments"], ["Dashboard"]]} />
       <header className="as-head">
         <h1>Dashboard</h1>
@@ -38,40 +37,40 @@ export default function Dashboard() {
       <ErrorNote error={d.error} onRetry={d.reload} />
       {d.loading && !n && <Loading />}
       {n && (
-        <div className="dsh">
-          <div className="tiles two-rows">
-            <Tile icon={Users} tone="t1" label="Total students" value={n.students.toLocaleString("en-IN")} hint="Enrolled at least once" />
-            <Tile icon={Star} tone="t6" label="Current student rating" value={n.averageRating ? num(n.averageRating) : "—"}>
-              {n.averageRating ? <Stars value={n.averageRating} size={14} /> : <small>No ratings yet</small>}
-            </Tile>
-            <Tile icon={FileCheck2} tone="t2" label="Tests submitted" value={n.submissions.toLocaleString("en-IN")} />
-            <Tile icon={Clock} tone="t5" label="Total test time (mins)" value={n.minutesTaken.toLocaleString("en-IN")} />
-            <Tile icon={ClipboardCheck} tone="t3" label="Assessments" value={n.assessments} />
-            <Tile icon={Radio} tone="t4" label="Live now" value={n.live} hint={`${n.upcoming} upcoming`} />
+        <div className="tiles dsh">
+          <Tile icon={Users} tone="t3" label="Total Students" value={n.students.toLocaleString("en-IN")} />
+          <Tile icon={Star} tone="t5" label="Current Student Rating" value={n.averageRating ? <>{num(n.averageRating)} <Stars value={n.averageRating} size={18} /></> : "—"} hint={n.averageRating ? null : "No ratings yet"} />
+          <Tile icon={FileCheck2} tone="t2" label="Total Tests Submitted" value={n.submissions.toLocaleString("en-IN")} />
+          <Tile icon={Hourglass} tone="t4" label="Total test time (mins)" value={n.minutesTaken.toLocaleString("en-IN")} />
+          <div className="tile dsh-top">
+            <span className="tile-ic t7">
+              <ClipboardCheck className="h-5 w-5" />
+            </span>
+            <div>
+              <span>Most Taken Assessments</span>
+              {top.length ? (
+                <b>
+                  {top.map((x, k) => (
+                    <Fragment key={x.id}>
+                      {k > 0 && ", "}
+                      <Link to={`/assessments/${x.id}/manage?tab=analytics`} title={plural(x.submissions, "submission")}>
+                        {x.title}
+                      </Link>
+                    </Fragment>
+                  ))}
+                </b>
+              ) : (
+                <small>The assessments with the most submissions appear here.</small>
+              )}
+            </div>
           </div>
-          <section className="panel dsh-top">
-            <h2 className="as-h2">Most taken assessments</h2>
-            {top.length ? (
-              <ol>
-                {top.map((x) => (
-                  <li key={x.id}>
-                    <Link to={`/assessments/${x.id}/manage?tab=analytics`}>{x.title}</Link>
-                    <b>{x.submissions}</b>
-                    <span className="hbar" data-tip={plural(x.submissions, "submission")}>
-                      <i style={{ width: `${(x.submissions / most) * 100}%` }} />
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="note">The assessments with the most submissions appear here.</p>
-            )}
-          </section>
         </div>
       )}
 
       <div className="as-sub" style={{ marginTop: 30 }}>
-        <h2>Assessments</h2>
+        <h2>
+          Assessments {n && <small>{n.assessments} in total, {n.live} live now, {n.upcoming} upcoming</small>}
+        </h2>
         <div className="seg" style={{ margin: 0 }}>
           {PHASES.map(([id, text]) => (
             <button key={id} type="button" className={phase === id ? "on" : ""} aria-pressed={phase === id} onClick={() => { setPhase(id); setPage(0); }}>

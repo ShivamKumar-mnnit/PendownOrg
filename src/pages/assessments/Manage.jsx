@@ -94,7 +94,7 @@ export default function Manage() {
     });
 
   return (
-    <Page narrow={1180}>
+    <Page>
       <Crumbs items={[["Assessments", "/assessments"], ["Dashboard", "/assessments/dashboard"], [a.title]]} />
       <header className="as-head">
         <div>

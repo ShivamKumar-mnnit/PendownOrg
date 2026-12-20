@@ -24,7 +24,7 @@ export default function Builder() {
 
   if (!id)
     return (
-      <Page narrow={1080}>
+      <Page>
         <Crumbs items={[["Assessments", "/assessments"], ["Create"]]} />
         <header className="as-head">
           <div>
