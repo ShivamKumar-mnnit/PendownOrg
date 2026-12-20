@@ -78,6 +78,13 @@ function SidePanel({ a }) {
 export function DeviceCheck({ media }) {
   const level = useMicLevel(media.stream);
   const [heard, setHeard] = useState(false);
+  // The browser asks for permission as soon as this is on the screen.
+  const { ask, ready } = media;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current && !ready) ask();
+    first.current = false;
+  }, [ask, ready]);
   useEffect(() => {
     if (level > 0.12) setHeard(true);
   }, [level]);
