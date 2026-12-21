@@ -90,6 +90,7 @@ export function Requests({ me }) {
   const a = useAct();
   const decide = (r, how) => {
     if (how === "reject" && !answer[r.id]?.trim() && !confirm("Reject without a message?")) return;
+    if (how === "approve" && !confirm(`Approve “${r.title}” and e-mail ${r.userEmail}?`)) return;
     a.run(r.id + how, () => post(`/admin/requests/${r.id}/${how}`, { response: answer[r.id]?.trim() || undefined }), list.reload);
   };
   return (
@@ -101,7 +102,11 @@ export function Requests({ me }) {
           </button>
         ))}
       </div>
-      {!isSuper && <p className="note">Requests of the students in your batches. Only the super admin approves or rejects them.</p>}
+      {isSuper ? (
+        <p className="note">Workshop and session bookings arrive here. Approving one e-mails the person from the Anobyt mailbox.</p>
+      ) : (
+        <p className="note">Requests of the students in your batches. Only the super admin approves or rejects them.</p>
+      )}
       <ErrorNote error={a.err} />
       <ListState state={list} items={itemsOf(list.data)} empty="No requests here">
         {(items) => (
@@ -114,20 +119,25 @@ export function Requests({ me }) {
                     <small>
                       {label(r.type)} · {r.userName} ({r.userEmail}) · plan {r.planCode || "none"} · {fmtDay(r.createdAt)} · <Status value={r.status} />
                     </small>
-                    {r.description && <small>“{r.description}”</small>}
+                    {r.description && <small style={{ whiteSpace: "pre-line" }}>{r.description}</small>}
                     {r.batch && (
                       <small>
                         Batch: {r.batch.name} · {label(r.batch.categoryCode)} · {r.batch.schedule} · from {fmtDay(r.batch.startDate)} · {r.batch.capacity} seats
                       </small>
                     )}
                     {r.response && <small className="reply">Answer: “{r.response}”</small>}
+                    {r.status === "APPROVED" && r.mailAttempts > 0 && (
+                      <small className={r.approvalEmailed ? "ok" : "bad"}>
+                        {r.approvalEmailed ? "✓ Approval mail sent" : "Approval mail not sent yet; it is tried again every 5 minutes"}
+                      </small>
+                    )}
                   </span>
                 </div>
                 {isSuper && r.status === "PENDING" && (
                   <div className="row" style={{ marginTop: 8 }}>
-                    <input className="inp" style={{ flex: 1, minWidth: 200 }} placeholder="Message to the student (optional)" value={answer[r.id] || ""} onChange={(e) => setAnswer({ ...answer, [r.id]: e.target.value })} />
+                    <input className="inp" style={{ flex: 1, minWidth: 200 }} placeholder="Note in the approval mail (optional)" value={answer[r.id] || ""} onChange={(e) => setAnswer({ ...answer, [r.id]: e.target.value })} />
                     <button type="button" className="btn sm" disabled={!!a.busy} onClick={() => decide(r, "approve")}>
-                      {a.busy === r.id + "approve" ? "…" : "Approve"}
+                      {a.busy === r.id + "approve" ? "…" : "Approve & send mail"}
                     </button>
                     <button type="button" className="btn ghost sm" disabled={!!a.busy} onClick={() => decide(r, "reject")}>
                       {a.busy === r.id + "reject" ? "…" : "Reject"}
@@ -140,7 +150,48 @@ export function Requests({ me }) {
         )}
       </ListState>
       <Pager data={list.data} page={page} setPage={setPage} />
+      {isSuper && <VisitorMessages />}
     </section>
+  );
+}
+
+/** Forms sent by visitors who weren't signed in (no account, so no request to approve). */
+function VisitorMessages() {
+  const [page, setPage] = useState(0);
+  const list = useData("/admin/contact-messages", { page, size: 10 });
+  return (
+    <div style={{ borderTop: "1px solid var(--color-border)", marginTop: 18, paddingTop: 14 }}>
+      <h4 style={{ fontSize: 15, margin: "0 0 4px" }}>From visitors without an account</h4>
+      <p className="note" style={{ marginTop: 0 }}>Reply to them by e-mail.</p>
+      <ListState state={list} items={itemsOf(list.data)} empty="Nothing yet">
+        {(items) => (
+          <ul className="mini">
+            {items.map((m) => (
+              <li key={m.id}>
+                <div className="mini-row">
+                  <span>
+                    <b>{m.subject}</b>
+                    <small>
+                      {m.name} ({m.email}){m.phone ? ` · ${m.phone}` : ""} · {fmtDay(m.createdAt)}
+                    </small>
+                    {Object.entries(m.fields || {}).map(([k, v]) => (
+                      <small key={k}>
+                        {k}: {v}
+                      </small>
+                    ))}
+                    {m.message && <small style={{ whiteSpace: "pre-line" }}>{m.message}</small>}
+                  </span>
+                  <a className="btn ghost sm" href={`mailto:${m.email}?subject=${encodeURIComponent("Re: " + m.subject)}`}>
+                    Reply
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+      <Pager data={list.data} page={page} setPage={setPage} />
+    </div>
   );
 }
 

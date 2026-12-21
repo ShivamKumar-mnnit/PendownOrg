@@ -1093,7 +1093,29 @@ select option {
   .req-head b { display: block; font-size: 15px; }
   .req-head small { display: block; margin-top: 2px; font-size: 13px; color: var(--color-fg-muted); }
   .req-status { flex-shrink: 0; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--color-accent-emerald); background: color-mix(in srgb, var(--color-accent-emerald) 12%, transparent); }
-  .req-body { padding: 0 14px 14px; border-top: 1px solid var(--color-border); }
+  .req-body { padding: 12px 14px 14px; border-top: 1px solid var(--color-border); }
+  .req-answer { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--color-card); border: 1px solid var(--color-border); font-size: 14px; }
+  .req-badge { flex-shrink: 0; display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.5; }
+  .req-badge.pending { color: #b45309; background: color-mix(in srgb, #f59e0b 16%, transparent); }
+  .req-badge.approved { color: #15803d; background: color-mix(in srgb, #22c55e 15%, transparent); }
+  .req-badge.rejected { color: #b91c1c; background: color-mix(in srgb, #ef4444 14%, transparent); }
+  .req-badge.withdrawn { color: var(--color-fg-muted); background: color-mix(in srgb, var(--color-fg-muted) 14%, transparent); }
+  .dark .req-badge.pending { color: #fbbf24; }
+  .dark .req-badge.approved { color: #4ade80; }
+  .dark .req-badge.rejected { color: #f87171; }
+  .req-modal { text-align: center; }
+  .req-modal h3 { padding: 0 36px; }
+  .req-modal p { color: var(--color-fg-muted); margin: 8px 0 0; }
+  .req-modal .row { justify-content: center !important; }
+  .req-modal-icon { width: 52px; height: 52px; margin: 4px auto 12px; border-radius: 999px; display: grid; place-items: center; }
+  .req-modal-icon svg { width: 28px; height: 28px; }
+  .req-modal-icon.ok { color: #16a34a; background: color-mix(in srgb, #22c55e 15%, transparent); }
+  .req-modal-icon.bad { color: #dc2626; background: color-mix(in srgb, #ef4444 14%, transparent); }
+  .req-modal-icon.wait { color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+  .req-modal-icon .spin { animation: req-spin 0.9s linear infinite; }
+  @keyframes req-spin { to { transform: rotate(360deg); } }
+  .mini small.ok { color: #16a34a; }
+  .mini small.bad { color: #dc2626; }
   @media (max-width: 520px) { .kv { grid-template-columns: 110px 1fr; } }
 
   /* Account: activity that is being built */

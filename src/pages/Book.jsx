@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Head, Page } from "../components/ui";
 import Select from "../components/Select";
 import { DOMAIN_LABELS } from "../lib/domains";
-import { CONTACT_EMAIL, buildMailLink, normalizePhone, sendContact } from "../lib/contact";
+import { normalizePhone, sendRequest } from "../lib/contact";
+import RequestResultModal from "../components/RequestResultModal";
 import { useAccount } from "../lib/account";
 import { usePageSEO } from "../lib/seo";
 import { sendLead } from "../lib/contentApi";
@@ -16,9 +17,17 @@ const EMPTY_FORM = { name: "", email: "", phone: "", sessionType: SESSION_TYPES[
 
 const HIGHLIGHTS = ["Matched to a mentor in your domain", "Confirmed by e-mail or a call", "Resume reviewed ahead of your session"];
 
-/** The booking as label → value, for the e-mail to the team. */
-const bookingFields = ({ sessionType, domain, company, resume }) => ({ "Session type": sessionType, Domain: domain, "Target company": company, Resume: resume });
-const mailBody = (f) => [`Name: ${f.name}`, `Phone: ${f.phone}`, ...Object.entries(bookingFields(f)).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)].join("\n");
+/** The booking as lines, saved as the request's description. */
+const bookingLines = (f) =>
+  [
+    `Name: ${f.name.trim()}`,
+    `E-mail: ${f.email.trim()}`,
+    `Phone: ${f.phone.trim()}`,
+    `Session type: ${f.sessionType}`,
+    f.domain && `Domain: ${f.domain}`,
+    f.company.trim() && `Target company: ${f.company.trim()}`,
+    f.resume.trim() && `Resume: ${f.resume.trim()}`,
+  ].filter(Boolean);
 
 export default function Book() {
   usePageSEO({
@@ -34,10 +43,12 @@ export default function Book() {
 
   const prefillType = TYPE_IDS[searchParams.get("type")] || SESSION_TYPES[0];
 
-  const { user } = useAccount();
+  const { user, loaded } = useAccount();
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, sessionType: prefillType, company: prefillCompany, domain: prefillDomain }));
   const [errors, setErrors] = useState({});
-  const [state, setState] = useState(""); // "" | "sending" | "sent" | error message
+  const [result, setResult] = useState(null); // null | { status: "sending" | "sent" | "failed", message }
+  const [sent, setSent] = useState(false);
+  const next = encodeURIComponent(`/book${window.location.search}`);
   // Signed in: the account's name and e-mail, unless already typed.
   useEffect(() => {
     if (user) setForm((f) => ({ ...f, name: f.name || user.name || "", email: f.email || user.email || "" }));
@@ -61,7 +72,7 @@ export default function Book() {
     e.preventDefault();
     const next = validate();
     setErrors(next);
-    if (Object.keys(next).length > 0 || state === "sending") return;
+    if (Object.keys(next).length > 0 || result?.status === "sending" || form.website) return;
 
     // Also kept in the admin Inbox of the site.
     sendLead({
@@ -70,39 +81,44 @@ export default function Book() {
       phone: form.phone.trim(),
       data: { sessionType: form.sessionType, domain: form.domain, company: form.company.trim(), resume: form.resume.trim() },
     });
-    setState("sending");
-    sendContact({
-      kind: "booking",
-      subject: `${form.sessionType} booking${form.company.trim() ? ` (${form.company.trim()})` : ""}`,
-      name: form.name,
-      email: form.email,
-      phone: form.phone,
-      fields: bookingFields(form),
-      website: form.website,
-    })
-      .then(() => setState("sent"))
-      .catch((err) => setState(err?.message || "It couldn't be sent."));
+    setResult({ status: "sending" });
+    sendRequest(`${form.sessionType} booking${form.company.trim() ? ` (${form.company.trim()})` : ""}`, bookingLines(form))
+      .then(() => setResult({ status: "sent" }))
+      .catch((err) => setResult({ status: "failed", message: err?.message || "It couldn't be sent." }));
   }
+
+  const modal = (
+    <RequestResultModal
+      state={result}
+      what="booking"
+      onClose={() => {
+        if (result?.status === "sent") setSent(true);
+        setResult(null);
+      }}
+    />
+  );
 
   function startOver() {
     setForm({ ...EMPTY_FORM, name: user?.name || "", email: user?.email || "" });
     setErrors({});
-    setState("");
+    setSent(false);
   }
 
-  if (state === "sent") {
+  if (sent) {
     return (
       <Page narrow={620}>
-        <Head title="You're registered!">
-          We've got your details for a {form.sessionType} in {form.domain}. We'll match you with a mentor and confirm your
-          slot soon.
+        <Head title="Booking sent">
+          Your {form.sessionType} booking in {form.domain} is pending. We'll match you with a mentor.
         </Head>
         <div className="panel">
           <p style={{ margin: 0, color: "var(--color-fg-muted)" }}>
-            Our team got your booking by e-mail. We'll write to <b style={{ color: "var(--color-fg)" }}>{form.email.trim()}</b> or call you
-            with your slot, usually within a day.
+            When the Anobyt team approves it, you'll get an e-mail at <b style={{ color: "var(--color-fg)" }}>{user?.email || form.email.trim()}</b>.
+            You can follow its status under Your requests in your account.
           </p>
           <div className="row" style={{ marginTop: 18 }}>
+            <Link className="btn" to="/account#requests">
+              See my requests
+            </Link>
             <button type="button" className="btn ghost" onClick={startOver}>
               Register another session
             </button>
@@ -114,6 +130,7 @@ export default function Book() {
 
   return (
     <Page narrow={760}>
+      {modal}
       <Head title={prefillCompany ? `Let's mock your ${prefillCompany} interview` : "Book a session"}>
         Tell us who you are and what you're prepping for. We'll match you with a mentor in your domain and confirm your slot
         by e-mail or a call.
@@ -181,21 +198,26 @@ export default function Book() {
 
         <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={(e) => update("website", e.target.value)} />
         <div className="row" style={{ marginTop: 22 }}>
-          <button type="submit" className="btn" disabled={state === "sending"}>
-            {state === "sending" ? "Sending…" : "Confirm and register"}
-          </button>
+          {!loaded || user ? (
+            <button type="submit" className="btn" disabled={!loaded || result?.status === "sending"}>
+              {result?.status === "sending" ? "Sending…" : "Confirm and register"}
+            </button>
+          ) : (
+            <>
+              <Link className="btn" to={`/login?next=${next}`}>
+                Sign in to register
+              </Link>
+              <Link className="btn ghost" to={`/signup?next=${next}`}>
+                Create a free account
+              </Link>
+            </>
+          )}
         </div>
-        {state && state !== "sending" ? (
-          <div className="note" role="alert">
-            <span className="bad">We couldn't send it ({state}).</span>{" "}
-            <a className="linkish" href={buildMailLink(`${form.sessionType} booking`, mailBody(form))}>
-              E-mail it to {CONTACT_EMAIL}
-            </a>{" "}
-            instead.
-          </div>
-        ) : (
-          <div className="note">Your booking goes straight to our team by e-mail.</div>
-        )}
+        <div className="note">
+          {loaded && !user
+            ? "Booking needs an Anobyt account, so you can follow its status. It takes a minute."
+            : "Your booking goes to the Anobyt team. You'll get an e-mail when it's approved."}
+        </div>
       </form>
 
       <div className="note" style={{ marginTop: 20 }}>

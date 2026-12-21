@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { X, Sparkles, CheckCircle2, ArrowRight } from "lucide-react";
-import { sendContact } from "../lib/contact";
+import { CONTACT_EMAIL, sendContact, sendRequest } from "../lib/contact";
 import { useAccount } from "../lib/account";
 
 const SESSION_KEY = "anobyt_demo_popup_seen";
@@ -26,8 +26,9 @@ const STAGES = [
 
 /**
  * Timed lead-capture popup — appears once per browser session, after the visitor has been on a
- * marketing page a while and scrolled. The chosen stage is e-mailed to the Anobyt team, who reply
- * with a roadmap; visitors who aren't signed in give their name and e-mail.
+ * marketing page a while and scrolled. Signed in, the chosen stage becomes a request that shows,
+ * with its status, under "Your requests" and in the admin's Requests list; visitors who aren't
+ * signed in give their name and e-mail, kept for the admins.
  */
 export default function InterviewPopup() {
   const { pathname } = useLocation();
@@ -82,14 +83,22 @@ export default function InterviewPopup() {
     setBusy(true);
     setError("");
     try {
-      await sendContact({
-        kind: "roadmap",
-        subject: `Placement roadmap: ${stage.title}`,
-        name,
-        email,
-        fields: { Stage: `${stage.title} (${stage.subtitle})`, Page: pathname },
-        message: "Please recommend what I should focus on next.",
-      });
+      if (user) {
+        await sendRequest(`Placement roadmap: ${stage.title}`, [
+          `Stage: ${stage.title} (${stage.subtitle})`,
+          `Page: ${pathname}`,
+          "Please recommend what I should focus on next.",
+        ]);
+      } else {
+        await sendContact({
+          kind: "roadmap",
+          subject: `Placement roadmap: ${stage.title}`,
+          name,
+          email,
+          fields: { Stage: `${stage.title} (${stage.subtitle})`, Page: pathname },
+          message: "Please recommend what I should focus on next.",
+        });
+      }
       sessionStorage.setItem(SESSION_KEY, "1");
       setSent(true);
     } catch (e) {
@@ -132,11 +141,21 @@ export default function InterviewPopup() {
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15">
                     <CheckCircle2 className="h-6 w-6 text-(--color-accent-emerald)" />
                   </div>
-                  <h2 className="mt-4 text-lg font-bold text-(--color-fg)">Got it!</h2>
-                  <p className="mt-2 text-sm text-(--color-fg-muted)">
-                    Our team will e-mail your roadmap to{" "}
-                    <span className="font-medium text-(--color-fg)">{(user?.email || who.email).trim()}</span>, usually within a day.
-                  </p>
+                  <h2 className="mt-4 text-lg font-bold text-(--color-fg)">Request sent</h2>
+                  {user ? (
+                    <>
+                      <p className="mt-2 text-sm text-(--color-fg-muted)">
+                        Your request is <b className="req-badge pending">Pending</b>. When the Anobyt team approves it, you'll get an e-mail from {CONTACT_EMAIL}.
+                      </p>
+                      <Link to="/account#requests" onClick={dismiss} className="btn ghost" style={{ marginTop: 14 }}>
+                        See my requests
+                      </Link>
+                    </>
+                  ) : (
+                    <p className="mt-2 text-sm text-(--color-fg-muted)">
+                      Our team will write to <span className="font-medium text-(--color-fg)">{who.email.trim()}</span> with your roadmap.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <>

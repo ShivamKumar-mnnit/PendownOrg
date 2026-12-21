@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Mail, Send } from "lucide-react";
-import { CONTACT_EMAIL, buildMailLink, sendContact } from "../lib/contact";
+import { Check, Send } from "lucide-react";
+import { sendRequest } from "../lib/contact";
+import RequestResultModal from "./RequestResultModal";
 import { useAccount } from "../lib/account";
-import { addRequest, getProfile, saveProfile } from "../lib/profile";
-import { post } from "../lib/data";
+import { getProfile, saveProfile } from "../lib/profile";
 import { usePageSEO } from "../lib/seo";
 import { C, HUES, scrollToForm, tint, useKitFont } from "../lib/workshopKit";
 
@@ -62,7 +62,7 @@ function prefill(user) {
   return { ...EMPTY, name: user.name || "", email: user.email || "", phone: p.phone || "", org: p.organization || "", city: p.city || "", role: p.designation || "" };
 }
 
-/** The request as plain lines, used for the e-mail to the team and for the saved request. */
+/** The request as plain lines, saved as its description. */
 function detailLines(b, f) {
   return [
     `${b.orgWord}: ${f.org}${f.city ? `, ${f.city}` : ""}`,
@@ -78,9 +78,6 @@ function detailLines(b, f) {
   ].filter(Boolean);
 }
 
-/** The request could be neither saved nor e-mailed. */
-const failed = (done) => !["saving", "yes", "mailed"].includes(done.saved);
-
 /** Class names: the playful workshop look, or the plain site look (b.plain). */
 const look = (plain) =>
   plain
@@ -89,8 +86,8 @@ const look = (plain) =>
 
 /**
  * Booking form. Sending needs an Anobyt account: it saves the details as a request on the data
- * service, which e-mails the Anobyt team, and shows on the sender's account page and in the
- * admin's requests. If that fails, the details are e-mailed through the contact form instead.
+ * service. It shows, with its status, on the sender's account page and in the admin's Requests list;
+ * when the super admin approves it, the sender gets an e-mail.
  */
 export function WorkshopBooking({ b }) {
   const { user, loaded } = useAccount();
@@ -137,7 +134,8 @@ function BookingFormFor({ b, user }) {
   const [form, setForm] = useState(() => prefill(user));
   const [prefilled] = useState(() => !!(form.org || form.phone));
   const [errors, setErrors] = useState({});
-  const [done, setDone] = useState(null); // null | { saved: "saving" | "yes" | "mailed" | error message }
+  const [result, setResult] = useState(null); // null | { status: "sending" | "sent" | "failed", message }
+  const [done, setDone] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const order = (x) => b.groups.items.indexOf(x);
   const toggle = (g) => setForm((f) => ({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g].sort((x, y) => order(x) - order(y)) }));
@@ -157,19 +155,22 @@ function BookingFormFor({ b, user }) {
 
     const f = clean(form);
     saveProfile(user, { phone: f.phone, organization: f.org, city: f.city, designation: f.role });
-    const fields = Object.fromEntries(detailLines(b, f).map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 2)]));
-    const title = `${b.requestTitle}: ${f.org}`;
-    // Shown under "Your requests" on the account page (this device).
-    addRequest(user, b.kind, title, fields);
-    setDone({ saved: "saving" });
-    post("/requests", { type: "OTHER", title: title.slice(0, 150), description: detailLines(b, f).join("\n") })
-      .then(() => setDone({ saved: "yes" }))
-      .catch(() =>
-        sendContact({ kind: b.kind, subject: title, name: f.name, email: f.email || user.email, phone: f.phone, fields })
-          .then(() => setDone({ saved: "mailed" }))
-          .catch((err) => setDone({ saved: err?.message || "It couldn't be sent." })),
-      );
+    setResult({ status: "sending" });
+    sendRequest(`${b.requestTitle}: ${f.org}`, detailLines(b, f))
+      .then(() => setResult({ status: "sent" }))
+      .catch((err) => setResult({ status: "failed", message: err?.message || "It couldn't be sent." }));
   }
+
+  const modal = (
+    <RequestResultModal
+      state={result}
+      what="workshop request"
+      onClose={() => {
+        if (result?.status === "sent") setDone(true);
+        setResult(null);
+      }}
+    />
+  );
 
   if (done) {
     const f = clean(form);
@@ -180,26 +181,14 @@ function BookingFormFor({ b, user }) {
             🎉
           </div>
         )}
-        <h3>{done.saved === "saving" ? "Sending your request…" : failed(done) ? "Your request didn't go through" : "Request sent"}</h3>
+        <h3>Request sent</h3>
         <p role="status">
-          {done.saved === "saving"
-            ? `Sending your request for ${f.org} to the Anobyt team.`
-            : failed(done)
-              ? `We couldn't send it (${done.saved}). Please e-mail it to ${CONTACT_EMAIL} instead; the button below fills it in for you.`
-              : `Thanks, ${f.name.split(" ")[0]}. The Anobyt team got your request for ${f.org} by e-mail and will call you within a day.`}
+          Thanks, {f.name.split(" ")[0]}. Your request for {f.org} is <b>Pending</b>. When the Anobyt team approves it, you'll get an e-mail.
         </p>
-        {done.saved === "yes" && <p className="note">A copy is saved in your account.</p>}
         <div className="row" style={{ justifyContent: "center" }}>
-          {failed(done) && (
-            <a className={k.btn} style={k.green} href={buildMailLink(`${b.requestTitle}: ${f.org}`, detailLines(b, f).join("\n"))}>
-              <Mail className="h-4 w-4" /> E-mail it to us
-            </a>
-          )}
-          {done.saved === "yes" && (
-            <Link className={k.ghost} to="/account">
-              See it in my account
-            </Link>
-          )}
+          <Link className={k.ghost} to="/account#requests">
+            See my requests
+          </Link>
         </div>
         <button
           type="button"
@@ -207,7 +196,7 @@ function BookingFormFor({ b, user }) {
           style={{ marginTop: 18 }}
           onClick={() => {
             setForm(prefill(user));
-            setDone(null);
+            setDone(false);
           }}
         >
           Send another request
@@ -218,6 +207,8 @@ function BookingFormFor({ b, user }) {
 
   const id = (k) => `wk-${k}`;
   return (
+    <>
+    {modal}
     <form className={k.box} onSubmit={send} noValidate>
       {k.fun && <div className="jr-ticket">🎟️</div>}
       <h3>{b.formTitle}</h3>
@@ -290,10 +281,11 @@ function BookingFormFor({ b, user }) {
         <textarea id={id("msg")} className="inp" rows={3} value={form.message} onChange={set("message")} maxLength={1000} placeholder={b.messagePlaceholder} />
       </Field>
       <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={set("website")} />
-      <button className={k.fun ? "jr-btn jr-wide" : "btn wk-send"} style={{ marginTop: 18, ...k.orange }}>
-        <Send className="h-4 w-4" /> Send request{k.fun ? " 🚀" : ""}
+      <button className={k.fun ? "jr-btn jr-wide" : "btn wk-send"} style={{ marginTop: 18, ...k.orange }} disabled={result?.status === "sending"}>
+        <Send className="h-4 w-4" /> {result?.status === "sending" ? "Sending…" : "Send request"}{k.fun ? " 🚀" : ""}
       </button>
     </form>
+    </>
   );
 }
 

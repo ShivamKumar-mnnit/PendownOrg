@@ -1,7 +1,8 @@
-// How people reach Anobyt: forms are sent to the data service, which saves them and e-mails the
-// team (anobyt@anobyt.in), with Reply-To set to the sender. Links go to the same address by e-mail.
+// How people reach Anobyt. Bookings and other asks are requests on the data service: they wait in the
+// admin's Requests list, and when the super admin approves one the sender gets an e-mail from the
+// team (anobyt@anobyt.in). Links go to the same address by e-mail.
 
-import { data } from "./data";
+import { data, post } from "./data";
 import { hasSession } from "./auth";
 
 export const CONTACT_EMAIL = "anobyt@anobyt.in";
@@ -18,7 +19,17 @@ export function normalizePhone(raw) {
 }
 
 /**
- * Sends a form to the Anobyt team. `kind`: what it is for (school, booking, interview, question …);
+ * Sends a request as the signed-in user. It shows under "Your requests" with its status (Pending,
+ * Approved, Rejected) and in the admin's Requests list. Resolves with the request; throws an Error
+ * with a message to show.
+ */
+export function sendRequest(title, lines) {
+  const description = (Array.isArray(lines) ? lines.filter(Boolean).join("\n") : String(lines || "")).slice(0, 4000);
+  return post("/requests", { type: "OTHER", title: String(title).trim().slice(0, 150), description: description || undefined });
+}
+
+/**
+ * Sends a form to the Anobyt team, kept for the admins (no e-mail). `kind`: what it is for (school, booking, interview, question …);
  * `fields`: label → value, in the order of the form. Signed-in people are linked to their account
  * and need no e-mail field. Resolves with { id, emailed }; throws an Error with a message to show.
  */
