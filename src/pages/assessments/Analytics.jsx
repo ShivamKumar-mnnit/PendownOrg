@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Award, Clock, Gauge, Medal, Star, TimerOff, Trophy, UserCheck, Users } from "lucide-react";
 import { Empty, ErrorNote, Loading } from "../../components/DataState";
+import { Tile } from "../../components/ui";
 import { TYPES, apost, fmtSeconds, num, plural, useAssess } from "../../lib/assessments";
 import { fmtDay, fmtWhen } from "../../lib/data";
 import { Stars } from "./parts";
@@ -11,21 +12,7 @@ import { ScoreCell } from "./Students";
 
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
-export function Tile({ icon: Icon, tone, label, value, hint, children }) {
-  return (
-    <div className="tile">
-      <span className={`tile-ic ${tone}`}>
-        <Icon className="h-5 w-5" />
-      </span>
-      <div>
-        <span>{label}</span>
-        <b>{value}</b>
-        {children}
-        {hint && <small>{hint}</small>}
-      </div>
-    </div>
-  );
-}
+export { Tile };
 
 export default function Analytics({ view }) {
   const a = view.assessment;

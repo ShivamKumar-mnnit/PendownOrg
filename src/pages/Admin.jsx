@@ -73,7 +73,7 @@ function Panel() {
 
   return (
     <section className="page">
-      <div className="wrap" style={{ maxWidth: 1200 }}>
+      <div className="wrap">
         <div className="admin-top">
           <div>
             <span className="eyebrow">{ROLE_LABELS[me.role]}</span>

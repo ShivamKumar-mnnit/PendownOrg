@@ -1,5 +1,22 @@
 import { Link } from "react-router-dom";
 
+/** A number card: label, value and an icon in a soft colour (tone t1 to t7). Used by the dashboards. */
+export function Tile({ icon: Icon, tone, label, value, hint, children }) {
+  return (
+    <div className="tile">
+      <span className={`tile-ic ${tone}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <div>
+        <span>{label}</span>
+        <b>{value}</b>
+        {children}
+        {hint && <small>{hint}</small>}
+      </div>
+    </div>
+  );
+}
+
 /** Section heading: an optional small eyebrow label, a title and an optional lead paragraph. */
 export function Head({ eyebrow, title, children, style }) {
   return (

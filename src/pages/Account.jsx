@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
-import { Crown, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
-import { Page } from "../components/ui";
+import { CalendarDays, Crown, KeyRound, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
+import { Page, Tile } from "../components/ui";
 import { auth } from "../lib/auth";
 import { useProfile } from "../lib/profile";
 import ActivityFeed from "../components/ActivityFeed";
@@ -27,9 +27,11 @@ function Profile({ user, features }) {
   const owned = Object.entries(features || {}).filter(([, f]) => f.has);
   const courseGrants = (user.grants || []).filter((g) => g.type !== "feature");
   const admin = isAdminRole(user);
+  const premium = owned.length + courseGrants.length;
+  const signIn = [user.hasPassword !== false && "Password", ...(user.linkedProviders || []).map((p) => PROVIDERS.find(([id]) => id === p.provider)?.[1] || p.provider)].filter(Boolean);
 
   return (
-    <Page narrow={1100}>
+    <Page>
       <div className="admin-top">
         <div>
           <span className="eyebrow">{ROLE_LABELS[user.role] || "Account"}</span>
@@ -48,6 +50,13 @@ function Profile({ user, features }) {
             <LogOut className="h-4 w-4" /> Sign out
           </button>
         </div>
+      </div>
+
+      <div className="tiles four" style={{ marginBottom: 20 }}>
+        <Tile icon={ShieldCheck} tone="t3" label="Account type" value={ROLE_LABELS[user.role] || "Student"} hint={user.emailVerified ? "Email verified" : "Email not verified"} />
+        <Tile icon={CalendarDays} tone="t5" label="Member since" value={user.createdAt ? fmtDay(user.createdAt) : "—"} />
+        <Tile icon={Crown} tone="t6" label="Premium access" value={premium ? premium : "Free"} hint={premium ? (premium === 1 ? "1 plan or course" : `${premium} plans and courses`) : "Free courses, problems and compiler"} />
+        <Tile icon={KeyRound} tone="t2" label="Sign-in" value={signIn.length ? signIn.join(", ") : "Email code"} />
       </div>
 
       <Announcements />

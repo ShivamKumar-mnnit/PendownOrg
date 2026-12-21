@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { BadgeIndianRupee, CalendarDays, ClipboardCheck, Users } from "lucide-react";
 import { ErrorNote, ListState, Loading, Pager, Status } from "../../components/DataState";
+import { Tile } from "../../components/ui";
 import QuestionForm from "../../components/QuestionForm";
 import { auth } from "../../lib/auth";
 import { del, diffClass, fmtDay, fmtWhen, get, itemsOf, label, money, post, put, useData } from "../../lib/data";
@@ -24,19 +26,11 @@ export function Overview() {
   const max = Math.max(1, ...months.map((m) => Number(m.revenue) || 0));
   return (
     <div className="dash">
-      <div className="dash-stats">
-        {[
-          [d.students, "students", `${d.newStudentsLast30Days} new in 30 days`],
-          [d.activeSubscriptions, "active plans", (d.activeSubscriptionsByPlan || []).map((x) => `${label(x.key)} ${x.count}`).join(" · ")],
-          [d.testsTakenLast30Days, "tests in 30 days", ""],
-          [(d.upcomingInterviews || 0) + (d.upcomingSupportSessions || 0), "upcoming sessions", `${d.upcomingInterviews} interviews · ${d.upcomingSupportSessions} one-to-one`],
-        ].map(([v, l, h]) => (
-          <div key={l} className="dash-stat">
-            <b>{v ?? 0}</b>
-            <span>{l}</span>
-            {h && <small>{h}</small>}
-          </div>
-        ))}
+      <div className="tiles four" style={{ marginBottom: 20 }}>
+        <Tile icon={Users} tone="t3" label="Total Students" value={(d.students ?? 0).toLocaleString("en-IN")} hint={`${d.newStudentsLast30Days ?? 0} new in 30 days`} />
+        <Tile icon={BadgeIndianRupee} tone="t2" label="Active Plans" value={d.activeSubscriptions ?? 0} hint={(d.activeSubscriptionsByPlan || []).map((x) => `${label(x.key)} ${x.count}`).join(" · ")} />
+        <Tile icon={ClipboardCheck} tone="t5" label="Tests in 30 days" value={d.testsTakenLast30Days ?? 0} />
+        <Tile icon={CalendarDays} tone="t4" label="Upcoming Sessions" value={(d.upcomingInterviews || 0) + (d.upcomingSupportSessions || 0)} hint={`${d.upcomingInterviews ?? 0} interviews · ${d.upcomingSupportSessions ?? 0} one-to-one`} />
       </div>
       <div className="dash-grid">
         <section className="panel">

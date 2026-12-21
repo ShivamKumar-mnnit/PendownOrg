@@ -22,8 +22,8 @@ export default function Layout() {
   // Anobyt Junior (schools) and the government exam page (colleges) are not for
   // placement-seeking students, so the placement promos stay off them.
   const forSchools = pathname === "/junior" || pathname === "/government-exams" || (isGovHost() && pathname === "/");
-  // The assessment pages are plain: no notebook background, cards over the full width.
-  const plain = /^\/assessments(\/|$)/.test(pathname);
+  // Assessments, account and admin are plain: no notebook background, cards over the full width.
+  const plain = /^\/(assessments|account|admin)(\/|$)/.test(pathname);
   useReveal(pathname);
 
   return (
