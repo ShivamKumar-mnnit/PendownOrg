@@ -27,6 +27,8 @@ export default function Runner({ test, api, now, media, onOver, onLost }) {
   const [question, setQuestion] = useState(null); // an open yes/no question
   const [cleared, setCleared] = useState(0);
   const [drafts] = useState(() => new Map()); // code per question and language, see CodeQuestion
+  const [checks] = useState(() => new Map()); // the last test case results per question
+  const editor = useRef(null); // { id, language, code } of the coding question on the screen
   const q = questions[i];
   const last = i === questions.length - 1;
   const left = ms(entry.expiresAt) - now;
@@ -194,9 +196,28 @@ export default function Runner({ test, api, now, media, onOver, onLost }) {
     if (q.type !== "CODING") return answer(q.id, { options: [] });
     if (!(await ask("Remove your code for this question?"))) return;
     for (const k of [...drafts.keys()]) if (k.startsWith(q.id + ":")) drafts.delete(k);
+    checks.delete(q.id);
     answer(q.id, {});
     setCleared((n) => n + 1);
   }
+  /** "Save" means what is on the screen, also code that was never edited. */
+  function keepEditor() {
+    const c = editor.current;
+    if (q.type !== "CODING" || !c || c.id !== q.id || !c.code.trim()) return;
+    const a = latest.current[q.id];
+    if (a?.code !== c.code || a?.language !== c.language) answer(q.id, { language: c.language, code: c.code });
+  }
+  const tests = {
+    results: checks,
+    run: async (language, code) => {
+      try {
+        return await api.run({ sessionKey, questionId: q.id, language, code });
+      } catch (x) {
+        failed(x);
+        throw x;
+      }
+    },
+  };
   function go(n) {
     shown.current = questions[n].id;
     setI(n);
@@ -263,7 +284,7 @@ export default function Runner({ test, api, now, media, onOver, onLost }) {
               <>
                 <h2 className="as-h2">{q.title}</h2>
                 <Suspense fallback={<Loading text="Loading the editor…" />}>
-                  <CodeQuestion key={`${q.id}:${cleared}`} q={q} answer={answers[q.id]} onAnswer={(v) => answer(q.id, v)} drafts={drafts} ask={ask} />
+                  <CodeQuestion key={`${q.id}:${cleared}`} q={q} answer={answers[q.id]} onAnswer={(v) => answer(q.id, v)} drafts={drafts} ask={ask} tests={tests} current={editor} />
                 </Suspense>
               </>
             ) : (
@@ -298,6 +319,7 @@ export default function Runner({ test, api, now, media, onOver, onLost }) {
               type="button"
               className="btn as-go"
               onClick={() => {
+                keepEditor();
                 save();
                 setErr(null);
                 setFinishing(true);
@@ -314,6 +336,7 @@ export default function Runner({ test, api, now, media, onOver, onLost }) {
                 type="button"
                 className="btn"
                 onClick={() => {
+                  keepEditor();
                   save();
                   go(i + 1);
                 }}

@@ -17,14 +17,14 @@ const value = (s) => Number(s) || 0;
 
 const EMPTY = { type: "SINGLE_CHOICE", title: "", text: "", marks: "", imageUrl: "", inputFormat: "", outputFormat: "", constraints: "", starterCode: undefined, sourceId: undefined };
 const emptyOptions = () => [0, 1, 2, 3].map(() => ({ text: "", correct: false }));
-const emptyCase = () => ({ input: "", expectedOutput: "", marks: "" });
+const emptyCase = () => ({ input: "", expectedOutput: "", marks: "", visible: false });
 
 function stateOf(q) {
   return {
     f: q ? Object.fromEntries(Object.keys(EMPTY).map((k) => [k, k === "marks" ? (q.marks ? String(q.marks) : "") : (q[k] ?? EMPTY[k])])) : EMPTY,
     options: q?.options?.length ? q.options.map((o) => ({ text: o.text, correct: !!q.correctOptions?.includes(o.key) })) : emptyOptions(),
     examples: q?.examples?.length ? q.examples.map((x) => ({ input: x.input || "", output: x.output || "", explanation: x.explanation })) : [{ input: "", output: "" }],
-    cases: q?.testCases?.length ? q.testCases.map((x) => ({ input: x.input || "", expectedOutput: x.expectedOutput || "", marks: x.marks ? String(x.marks) : "" })) : [emptyCase(), emptyCase()],
+    cases: q?.testCases?.length ? q.testCases.map((x) => ({ input: x.input || "", expectedOutput: x.expectedOutput || "", marks: x.marks ? String(x.marks) : "", visible: !!x.visible })) : [emptyCase(), emptyCase()],
   };
 }
 
@@ -79,7 +79,7 @@ export default function QuestionForm({ initial, number, buttons, onSave, onBlank
       constraints: f.constraints.trim() || undefined,
       starterCode: f.starterCode,
       examples: examples.filter((x) => x.input || x.output),
-      testCases: cases.map((c) => ({ input: c.input, expectedOutput: c.expectedOutput, marks: value(c.marks) })),
+      testCases: cases.map((c) => ({ input: c.input, expectedOutput: c.expectedOutput, marks: value(c.marks), visible: !!c.visible })),
     };
   }
   function check(b) {
@@ -211,11 +211,15 @@ export default function QuestionForm({ initial, number, buttons, onSave, onBlank
             )}
           </fieldset>
           <fieldset className="pairs">
-            <legend>Hidden test cases with marks</legend>
+            <legend>Test cases with marks</legend>
+            <p className="note" style={{ margin: "0 0 10px" }}>
+              Tick <b>Show</b> to let students see the input and expected output of a test case. Of the others they only see whether their code passed.
+            </p>
             <div className="qf-cases names" aria-hidden="true">
               <span>Input</span>
               <span>Expected output</span>
               <span>Marks</span>
+              <span>Show</span>
               <span />
             </div>
             {cases.map((c, i) => (
@@ -223,6 +227,10 @@ export default function QuestionForm({ initial, number, buttons, onSave, onBlank
                 <textarea className="inp mono" rows={2} aria-label={`Test input ${i + 1}`} value={c.input} onChange={(e) => edit(cases, "cases", i, { input: e.target.value })} />
                 <textarea className="inp mono" rows={2} aria-label={`Expected output ${i + 1}`} value={c.expectedOutput} onChange={(e) => edit(cases, "cases", i, { expectedOutput: e.target.value })} />
                 <input className="inp" type="number" min="0" step="any" inputMode="decimal" aria-label={`Marks of test ${i + 1}`} value={c.marks} onChange={(e) => edit(cases, "cases", i, { marks: e.target.value })} />
+                <label className="qf-show" title="Students see this test case">
+                  <input type="checkbox" checked={!!c.visible} onChange={(e) => edit(cases, "cases", i, { visible: e.target.checked })} aria-label={`Show test ${i + 1} to students`} />
+                  <span>Show</span>
+                </label>
                 <button type="button" className="ib danger" aria-label={`Remove test ${i + 1}`} disabled={cases.length <= 1} onClick={() => change({ cases: cases.filter((_, j) => j !== i) })}>
                   <Trash2 className="h-4 w-4" />
                 </button>

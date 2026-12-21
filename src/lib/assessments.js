@@ -28,6 +28,7 @@ export function entryApi(id, simulation = false) {
     reopen: () => call("POST", "/reopen", {}),
     continue: () => call("POST", "/continue", {}),
     save: (body) => call("PUT", "/answers", body),
+    run: (body) => call("POST", "/run", body),
     exit: (sessionKey) => call("POST", "/exits", { sessionKey }),
     submit: (body) => call("POST", "/submit", body),
     feedback: (body) => call("PUT", "/feedback", body),
