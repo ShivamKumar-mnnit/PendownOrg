@@ -4,6 +4,7 @@ import { TRACKS } from "../components/navMenu";
 import { COMPANIES } from "../lib/companyPrep";
 import { canBuy, itemsOf, money, useData } from "../lib/data";
 import { setTrack } from "../lib/track";
+import { useAccount } from "../lib/account";
 import { usePageSEO } from "../lib/seo";
 
 // The home page: one striking hero with the "Who are you?" chooser, the best of Anobyt,
@@ -34,6 +35,8 @@ export default function Home() {
   const home = useData("/content/home", undefined);
   const hero = itemsOf(home.data).find((b) => b.slug === "hero") || FALLBACK_HERO;
   const plans = useData("/plans");
+  // The sign-up banner is for visitors only: hidden while the account loads and when signed in.
+  const { user, loaded } = useAccount();
 
   return (
     <>
@@ -137,6 +140,7 @@ export default function Home() {
         </section>
       )}
 
+      {loaded && !user && (
       <section className="sec">
         <div className="wrap">
           <div className="hx-cta">
@@ -153,6 +157,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      )}
     </>
   );
 }
