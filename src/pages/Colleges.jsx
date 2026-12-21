@@ -21,7 +21,7 @@ const PIPELINE = [
 // What students can use on Anobyt: link, icon, title, text, tag.
 const PLATFORM = [
   ["/problems", Code2, "Coding problems", "Solve in the browser, run with your own input and submit against hidden tests.", "Practice"],
-  ["/tests", ClipboardCheck, "Mock tests", "Timed tests with scores, solutions and progress by topic.", "Practice"],
+  ["/assessments", ClipboardCheck, "Assessments", "Timed assessments online, with a contest rating.", "Practice"],
   ["/compiler", SquareTerminal, "Online compiler", "Python, Java, C, C++ and JavaScript with input and clear errors.", "Free"],
   ["/courses", BookOpen, "Courses", "Structured learning tracks, including the TCS CodeVita crash course.", "Learn"],
   ["/companies", Building2, "Company guides", "Hiring rounds, topics and tips for the companies that visit campus.", "Free"],
@@ -76,7 +76,7 @@ const FAQ = [
 
 const EXPLORE = [
   ["/problems", "Coding problems", "Solve and submit in the browser"],
-  ["/tests", "Mock tests", "Timed tests with solutions"],
+  ["/assessments", "Assessments", "Live, upcoming and past assessments"],
   ["/compiler", "Online compiler", "Run code in your browser"],
   ["/companies", "Companies", "Typical hiring rounds"],
   ["/mentors", "Mentors", "Who you will be matched with"],
@@ -272,7 +272,7 @@ export default function Colleges() {
   usePageSEO({
     title: "Placement Preparation & Workshops for Colleges | Anobyt",
     description:
-      "Placement preparation for college students and workshops for colleges: coding problems, mock tests, DSA bootcamps, aptitude, mock interview drives and resume clinics. On campus or online.",
+      "Placement preparation for college students and workshops for colleges: coding problems, assessments, DSA bootcamps, aptitude, mock interview drives and resume clinics. On campus or online.",
     path: "/colleges",
   });
 
@@ -281,12 +281,12 @@ export default function Colleges() {
       <section className="hero">
         <div className="wrap grid">
           <div>
-            <span className="eyebrow rise">Coding practice · Mock tests · Workshops · Mock interviews</span>
+            <span className="eyebrow rise">Coding practice · Assessments · Workshops · Mock interviews</span>
             <h1 className="rise">
               Get your campus <em>placement</em> ready.
             </h1>
             <p className="lead rise" style={{ animationDelay: ".12s" }}>
-              Coding problems and mock tests for students, and hands-on workshops for colleges: DSA, aptitude, mock interviews and resumes, run by working engineers on your campus or online.
+              Coding problems and assessments for students, and hands-on workshops for colleges: DSA, aptitude, mock interviews and resumes, run by working engineers on your campus or online.
             </p>
             <div className="row rise" style={{ animationDelay: ".24s" }}>
               <a className="btn" href="#book-workshop">
@@ -325,7 +325,7 @@ export default function Colleges() {
         <div className="wrap">
           <div className="split-head">
             <Head eyebrow="What Anobyt offers" title="One place to learn, code and get tested">
-              Coding problems, mock tests, courses and mock interviews, all connected to your account.
+              Coding problems, assessments, courses and mock interviews, all connected to your account.
             </Head>
             <Link className="btn ghost" to="/pricing">
               See plans
@@ -436,8 +436,8 @@ export default function Colleges() {
               <Link className="btn ghost" to="/problems">
                 Practise coding problems
               </Link>
-              <Link className="btn ghost" to="/tests">
-                Take a mock test
+              <Link className="btn ghost" to="/assessments">
+                See assessments
               </Link>
             </div>
           </div>

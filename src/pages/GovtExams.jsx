@@ -130,7 +130,7 @@ function NoticeBoard({ id, kind, icon: Icon, title, empty, wide, feed }) {
 // What Anobyt provides: icon, title, text, link.
 const PROVIDE = [
   [Users, "Workshops for your institute", "Quant, reasoning, English, current affairs and interview practice, on site or online.", "#book-workshop"],
-  [ClipboardCheck, "Mock tests", "Timed tests with scores, solutions and topic-wise progress.", "/tests"],
+  [ClipboardCheck, "Assessments", "Timed assessments online, with a contest rating.", "/assessments"],
   [Timer, "Speed practice", "A quick maths round to test how fast you solve.", "#practice"],
   [BookOpen, "Mentorship", "Guidance from people who have cleared these exams.", "/mentors"],
   [CalendarDays, "A study plan", "A week-by-week plan up to your exam date, with every workshop.", "#book-workshop"],
@@ -144,7 +144,7 @@ const TOPICS = [
   ["ga", "General awareness", "Static GK and current affairs, the smart way."],
   ["computer", "Computer awareness", "Basics, MS Office and internet questions."],
   ["strategy", "Exam strategy", "Attempt order, time plan and avoiding negative marking."],
-  ["mock", "Mock test day", "A full timed mock with section-wise analysis."],
+  ["mock", "Assessment day", "A full timed assessment with section-wise analysis."],
   ["interview", "Interview practice", "Mock interviews with feedback."],
 ];
 const topic = Object.fromEntries(TOPICS.map((t) => [t[0], t]));
@@ -159,8 +159,8 @@ const EXAMS = [
 
 const FORMATS = [
   ["Single workshop", "3 to 4 hours", "One section for one batch."],
-  ["Crash course", "3 to 7 days", "All sections, ending in a full mock test."],
-  ["Exam-season programme", "8 to 16 weeks", "Weekly classes and regular mocks up to the exam."],
+  ["Crash course", "3 to 7 days", "All sections, ending in a full assessment."],
+  ["Exam-season programme", "8 to 16 weeks", "Weekly classes and regular assessments up to the exam."],
 ];
 
 function ExamPicker() {
@@ -334,7 +334,7 @@ export default function GovtExams() {
   usePageSEO({
     title: "Government Jobs, Results & Exam Preparation | Anobyt",
     description:
-      "Latest government vacancies and results, plus preparation for SSC, Banking, Railways, UPSC and state exams: workshops, mock tests and mentorship from Anobyt.",
+      "Latest government vacancies and results, plus preparation for SSC, Banking, Railways, UPSC and state exams: workshops, assessments and mentorship from Anobyt.",
     // Canonical stays on anobyt.in: the production Worker serves only static files, so
     // gov.anobyt.in/ returns the homepage HTML and can't carry this page's tags.
     path: "/government-exams",
@@ -492,7 +492,7 @@ export default function GovtExams() {
         <div className="wrap">
           <span className="eyebrow">Government exams</span>
           <h2>Latest government jobs, results and exam preparation</h2>
-          <p className="lead">New vacancies and results in one place, and the preparation to clear them: workshops, mock tests and mentorship for SSC, Banking, Railways, UPSC and state exams.</p>
+          <p className="lead">New vacancies and results in one place, and the preparation to clear them: workshops, assessments and mentorship for SSC, Banking, Railways, UPSC and state exams.</p>
           <div className="row">
             <a className="btn" href="#vacancies">
               <Briefcase className="h-4 w-4" /> Latest vacancies

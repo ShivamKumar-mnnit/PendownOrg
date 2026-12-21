@@ -2429,3 +2429,16 @@ a.hx-card:hover .hx-go { opacity: 1; transform: none; }
 :root.dark .cc-line { stroke: #e6edf3; }
 :root.dark .cc-point { fill: #0d1117; stroke: #e6edf3; }
 @media (max-width: 500px) { .cc-range button { padding: 5px 8px; font-size: 12px; } }
+
+/* ---- assessments listed on other pages (company pages) ---- */
+.as-strip h3 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 19px; }
+.as-strip-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; justify-content: space-between; }
+.as-strip-head .note { margin: 4px 0 0; }
+.as-strip-sub { margin: 14px 0 0; }
+.as-strip-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.as-strip-list a { display: grid; gap: 6px; height: 100%; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; color: inherit; text-decoration: none; transition: border-color 0.15s; }
+.as-strip-list a:hover { border-color: var(--color-accent); }
+.as-strip-list b { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 15px; }
+.as-strip-list .tag { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 2px 8px; }
+.as-strip-list small { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--color-fg-muted); }
+.as-strip-list small svg { margin-right: -6px; }

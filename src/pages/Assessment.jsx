@@ -78,8 +78,8 @@ export default function Assessment() {
     return (
       <Page narrow={620}>
         <Head title="Test unavailable">{error}</Head>
-        <Link className="btn" to="/tests">
-          See all tests
+        <Link className="btn" to="/assessments">
+          See all assessments
         </Link>
       </Page>
     );
@@ -560,7 +560,7 @@ function ResultView({ test, attempt, result, added }) {
         );
       })}
       <div className="row" style={{ marginTop: 24 }}>
-        <Link className="btn" to="/tests">More tests</Link>
+        <Link className="btn" to="/assessments">More assessments</Link>
         <Link className="btn ghost" to="/book">Book a mentor session</Link>
       </div>
     </Page>

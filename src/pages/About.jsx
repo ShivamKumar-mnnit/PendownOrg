@@ -9,7 +9,7 @@ import { usePageSEO } from "../lib/seo";
 const OFFER = [
   [Code2, "Coding problems", "Solve problems in the browser and get your submissions checked against test cases.", "/problems"],
   [BookOpen, "Learning modules", "Structured courses you can start for free and continue when you are ready.", "/courses"],
-  [ClipboardCheck, "Tests and assessments", "Timed tests with scores, solutions and topic-wise progress.", "/tests"],
+  [ClipboardCheck, "Assessments", "Timed assessments online, with a contest rating that grows with your scores.", "/assessments"],
   [Users, "Mock interviews and mentorship", "1:1 sessions with working professionals, matched to your domain.", "/book"],
 ];
 

@@ -18,7 +18,7 @@ const FALLBACK_CATEGORIES = [{ code: "COLLEGE", name: "College Students" }];
 export default function Pricing() {
   usePageSEO({
     title: "Pricing: Anobyt Starter, Growth and Elite",
-    description: "Compare Anobyt plans for college students, class 11 and 12, JEE and government exam aspirants: mock tests, interviews, mentoring, projects and more.",
+    description: "Compare Anobyt plans for college students, class 11 and 12, JEE and government exam aspirants: assessments, interviews, mentoring, projects and more.",
     path: "/pricing",
   });
   const [params, setParams] = useSearchParams();

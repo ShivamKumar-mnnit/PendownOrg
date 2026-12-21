@@ -31,7 +31,6 @@ const AssessmentDashboard = lazy(() => import("./pages/assessments/Dashboard"));
 const AssessmentBuilder = lazy(() => import("./pages/assessments/Builder"));
 const AssessmentManage = lazy(() => import("./pages/assessments/Manage"));
 const AssessmentTake = lazy(() => import("./pages/assessments/Take"));
-const Tests = lazy(() => import("./pages/Tests"));
 const TestAttempt = lazy(() => import("./pages/TestAttempt"));
 const Mentor = lazy(() => import("./pages/Mentor"));
 const Talks = lazy(() => import("./pages/Talks"));
@@ -110,13 +109,14 @@ export default function App() {
           />
           <Route path="/prepare" element={lazyPage(<Prepare />)} />
           <Route path="/pricing" element={lazyPage(<Pricing />)} />
-          <Route path="/tests" element={lazyPage(<Tests />)} />
+          {/* Mock tests became assessments; old attempts and results still open. */}
+          <Route path="/tests" element={<Navigate to="/assessments" replace />} />
           <Route path="/tests/:id" element={lazyPage(<TestAttempt />)} />
           <Route path="/tests/result/:attemptId" element={lazyPage(<TestAttempt resultOnly />)} />
           <Route path="/mentor" element={lazyPage(<Mentor />)} />
           {/* Pages that moved when the site switched to data.anobyt.in. */}
           <Route path="/premium" element={<Navigate to="/pricing" replace />} />
-          <Route path="/practice" element={<Navigate to="/tests" replace />} />
+          <Route path="/practice" element={<Navigate to="/assessments" replace />} />
           <Route path="/problems/*" element={<Navigate to="/problems" replace />} />
           <Route path="/trainer" element={<Navigate to="/admin" replace />} />
           <Route path="/workspace" element={<Navigate to="/admin" replace />} />

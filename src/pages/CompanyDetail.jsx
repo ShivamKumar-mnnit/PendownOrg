@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { Head, Page } from "../components/ui";
+import AssessmentsStrip from "../components/AssessmentsStrip";
 import { COMPANIES, COMPANY_DISCLAIMER, getCompany } from "../lib/companyPrep";
 import { usePageSEO } from "../lib/seo";
 
@@ -61,9 +62,9 @@ export default function CompanyDetail() {
         <Link className="btn" to={`/book?company=${encodeURIComponent(c.name)}`}>
           Book a mock session for {c.name}
         </Link>
-        <Link className="btn ghost" to="/tests">
-          Take a practice test
-        </Link>
+      </div>
+      <div style={{ marginTop: 28 }}>
+        <AssessmentsStrip text={`Practise for the online round before your ${c.name} drive. Enroll before the deadline and take them online.`} />
       </div>
       <div className="note" style={{ marginTop: 28 }}>
         {COMPANY_DISCLAIMER}

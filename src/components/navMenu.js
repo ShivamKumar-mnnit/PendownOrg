@@ -41,7 +41,7 @@ export const TRACKS = [
     category: "CLASS_11_12",
     links: [
       { to: "/junior", icon: School, title: "Anobyt Junior", desc: "Workshops and programmes for schools" },
-      { to: "/tests", icon: ClipboardCheck, title: "Mock tests", desc: "Timed tests with results and solutions" },
+      { to: "/assessments", icon: ClipboardCheck, title: "Assessments", desc: "Live, upcoming and past assessments" },
       { to: "/pricing?for=CLASS_11_12", icon: BadgeIndianRupee, title: "Plans", desc: "Plans for school students" },
     ],
   },
@@ -54,7 +54,7 @@ export const TRACKS = [
     category: "COLLEGE",
     links: [
       { to: "/problems", icon: Code2, title: "Problems", desc: "Solve, run and submit" },
-      { to: "/tests", icon: ClipboardCheck, title: "Mock tests", desc: "Timed tests with results and solutions" },
+      { to: "/assessments", icon: ClipboardCheck, title: "Assessments", desc: "Live, upcoming and past assessments" },
       { to: "/compiler", icon: Terminal, title: "Compiler", desc: "Run code in the browser" },
       { to: "/companies", icon: Building2, title: "Companies", desc: "Hiring rounds by company" },
     ],
@@ -68,7 +68,7 @@ export const TRACKS = [
     category: "GOVT_EXAM",
     links: [
       { to: "/government-exams#exams", icon: Landmark, title: "Exams", desc: "SSC, Banking, Railways, UPSC and more" },
-      { to: "/tests", icon: ClipboardCheck, title: "Mock tests", desc: "Timed tests with results and solutions" },
+      { to: "/assessments", icon: ClipboardCheck, title: "Assessments", desc: "Live, upcoming and past assessments" },
       { to: "/mentors", icon: Users, title: "Mentors", desc: "Guidance from people who cleared exams" },
     ],
   },
@@ -107,7 +107,7 @@ export const SERVICES = [
     icon: Code2,
     items: [
       { to: "/problems", icon: Code2, title: "Coding problems", desc: "Solve, run and submit against hidden tests" },
-      { to: "/tests", icon: ClipboardCheck, title: "Mock tests", desc: "Timed tests with results, rank and solutions" },
+      { to: "/assessments", icon: ClipboardCheck, title: "Assessments", desc: "Timed assessments with a contest rating" },
       { to: "/compiler", icon: Terminal, title: "Online compiler", desc: "C, C++, Java, Python and JavaScript" },
       { to: "/courses/tcs-codevita", icon: Trophy, title: "TCS CodeVita", desc: "Crash course, practice and PYQs" },
     ],

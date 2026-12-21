@@ -30,7 +30,7 @@ export const DEFAULT_COURSES = [
   course("cs-fundamentals", "free", 40, "CS Fundamentals", "All years", "OS, DBMS, CN and OOP, the four subjects that show up in most interviews.", "📚", ["Operating systems", "DBMS and SQL", "Computer networks", "Object-oriented programming"]),
   course("aptitude", "free", 35, "Aptitude and Reasoning", "Final year", "The round that eliminates the most people, and the easiest to fix with practice.", "🧩", ["Quantitative aptitude", "Logical reasoning", "Verbal ability", "Timed mock sections"]),
   course("system-design", "premium", 30, "System Design", "Final year", "Caching, load balancing, databases and trade-offs.", "🏗️", ["Scaling basics", "Caching and CDNs", "Databases and sharding", "Classic design problems"]),
-  course("company-bundle", "premium", 200, "Company Preparation Bundle", "Final year", "Company vault pages, past-question sets and mock tests in one track.", "🏢", ["Service company drives", "Product company rounds", "Past-question sets", "Full-length mock tests"]),
+  course("company-bundle", "premium", 200, "Company Preparation Bundle", "Final year", "Company vault pages, past-question sets and assessments in one track.", "🏢", ["Service company drives", "Product company rounds", "Past-question sets", "Full-length assessments"]),
 ];
 
 export const DEFAULT_FAQS = [

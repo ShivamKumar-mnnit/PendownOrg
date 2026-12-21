@@ -58,7 +58,7 @@ const COURSES = [
     lessons: 200,
     title: "Company Preparation Bundle",
     year: "Final Year",
-    desc: "Every company vault page, past-question set and mock test in one track. Drill the exact pattern before you walk in.",
+    desc: "Every company vault page, past-question set and assessment in one track. Drill the exact pattern before you walk in.",
   },
 ];
 

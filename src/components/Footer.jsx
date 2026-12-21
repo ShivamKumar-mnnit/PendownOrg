@@ -37,7 +37,7 @@ const SITE_LINKS = [
   ["/prepare", "Prepare"],
   ["/pricing", "Plans and pricing"],
   ["/problems", "Coding problems"],
-  ["/tests", "Tests"],
+  ["/assessments", "Assessments"],
   ["/placement", "Placement guide"],
   ["/talks", "Tech talks"],
   ["/colleges", "College students"],

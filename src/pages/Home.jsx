@@ -17,7 +17,7 @@ const FALLBACK_HERO = {
 
 const BEST = [
   ["/problems", Code2, "Coding problems", "Write, run and submit against hidden tests. Every solve counts toward your streak.", "big"],
-  ["/tests", ClipboardCheck, "Mock tests", "Timed tests with rank, solutions and your weak topics.", ""],
+  ["/assessments", ClipboardCheck, "Assessments", "Timed assessments that build your contest rating.", ""],
   ["/book", Mic, "Mock interviews", "1:1 rounds with working professionals and honest feedback.", ""],
   ["/compiler", SquareTerminal, "Online compiler", "Five languages with a live terminal.", ""],
   ["/courses/tcs-codevita", Trophy, "TCS CodeVita", "Crash course, practice and previous-year questions.", ""],

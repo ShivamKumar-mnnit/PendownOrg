@@ -44,10 +44,10 @@ const YEARS = [
   {
     year: "Year 04",
     label: "Final Year",
-    title: "Company Preparation, Tests & Interviews",
+    title: "Company Preparation, Assessments & Interviews",
     blurb:
       "Execution season. Same skill, different outcome — the students who drill company-specific patterns convert far more interviews.",
-    items: ["Aptitude & Reasoning", "Company-Specific Prep", "Resume Review", "Mock Tests", "Mock Interviews", "Placement Ready"],
+    items: ["Aptitude & Reasoning", "Company-Specific Prep", "Resume Review", "Assessments", "Mock Interviews", "Placement Ready"],
   },
 ];
 

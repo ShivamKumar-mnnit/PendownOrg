@@ -145,7 +145,7 @@ export function AuthShell({ children }) {
 }
 
 const AUDIENCES = [
-  { icon: Landmark, title: "Government", text: "Exam-prep cells, mock tests and tracking for govt. institutes", cls: "b1" },
+  { icon: Landmark, title: "Government", text: "Exam-prep cells, assessments and tracking for govt. institutes", cls: "b1" },
   { icon: GraduationCap, title: "Colleges", text: "Placement batches, proctored tests and mock interviews", cls: "b2" },
   { icon: School, title: "Schools", text: "Anobyt Junior: coding and aptitude for school students", cls: "b3" },
 ];

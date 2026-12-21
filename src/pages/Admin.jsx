@@ -27,7 +27,6 @@ const TABS = [
   ["students", "Students", Users, data("Students")],
   ["plans", "Plans and prices", BadgeIndianRupee, data("Plans")],
   ["problems", "Problems and MCQs", Code2, data("Problems")],
-  ["tests", "Tests", ClipboardCheck, lazy(() => import("./admin/MockTestsAdmin"))],
   ["announcements", "Announcements", Megaphone, data("Announcements")],
   ["batches", "Batches", Layers, data("Batches")],
   ["audit", "Audit log", History, data("Audit")],
