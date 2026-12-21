@@ -25,7 +25,6 @@ function axisTop(best) {
 /** Rating analytics: the rating after every rated contest, the score of each one and the tier ladder. */
 export default function ContestRating({ data, onClose }) {
   const contests = data?.contests || [];
-  const [style, setStyle] = useState("codechef");
   const rating = data?.rating || 0;
   const tier = tierOf(rating);
   const next = nextTier(rating);
@@ -70,17 +69,7 @@ export default function ContestRating({ data, onClose }) {
         </div>
       ) : (
         <>
-          <div className="rt-views" role="tablist" aria-label="Rating graph style">
-            {[
-              ["codechef", "CodeChef style"],
-              ["line", "LeetCode style"],
-            ].map(([k, text]) => (
-              <button key={k} type="button" role="tab" aria-selected={style === k} className={style === k ? "on" : ""} onClick={() => setStyle(k)}>
-                {text}
-              </button>
-            ))}
-          </div>
-          {style === "codechef" ? <CodeChefGraph contests={contests} /> : <RatingLine contests={contests} />}
+          <CodeChefGraph contests={contests} />
           <ScoreBars contests={contests} />
           <table className="rt-table">
             <caption>Every rated contest</caption>
@@ -116,81 +105,6 @@ export default function ContestRating({ data, onClose }) {
 }
 
 const PAD = { l: 46, r: 16, t: 14, b: 30 };
-
-/** The rating over time on tier bands, like a LeetCode contest graph. */
-function RatingLine({ contests }) {
-  const [ref, w] = useWidth();
-  const [hover, setHover] = useState(null);
-  const h = 240;
-  const top = axisTop(Math.max(...contests.map((c) => c.rating)));
-  const points = [{ rating: 0, start: true, endedAt: null }, ...contests];
-  const x = (i) => PAD.l + (points.length === 1 ? 0 : (i / (points.length - 1)) * (w - PAD.l - PAD.r));
-  const y = (v) => PAD.t + (1 - v / top) * (h - PAD.t - PAD.b);
-  const bands = TIERS.filter((t) => t.from < top).map((t, i, all) => ({ ...t, to: Math.min(top, all[i + 1]?.from ?? top) }));
-  const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.rating).toFixed(1)}`).join(" ");
-  const area = `${path} L${x(points.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`;
-  const hp = hover != null ? points[hover] : null;
-
-  return (
-    <div className="rt-chart" ref={ref}>
-      <h4>Rating over time</h4>
-      <svg width={w} height={h} role="img" aria-label={`Rating line from 0 to ${fmtRating(contests.at(-1).rating)} over ${contests.length} contests`} onMouseLeave={() => setHover(null)}>
-        {bands.map((b) => (
-          <g key={b.name}>
-            <rect x={PAD.l} width={w - PAD.l - PAD.r} y={y(b.to)} height={y(b.from) - y(b.to)} fill={b.color} opacity="0.08" />
-            <line x1={PAD.l} x2={w - PAD.r} y1={y(b.from)} y2={y(b.from)} stroke={b.color} strokeOpacity="0.35" strokeDasharray="3 4" />
-            <text x={PAD.l - 6} y={y(b.from) + 4} textAnchor="end" className="rt-ax">
-              {b.from}
-            </text>
-            {y(b.from) - y(b.to) > 16 && (
-              <text x={w - PAD.r - 6} y={y(b.to) + 13} textAnchor="end" className="rt-band" fill={b.color}>
-                {b.name}
-              </text>
-            )}
-          </g>
-        ))}
-        <text x={PAD.l - 6} y={y(top) + 4} textAnchor="end" className="rt-ax">
-          {top}
-        </text>
-        <path d={area} fill="var(--color-accent-solid)" opacity="0.08" />
-        <path d={path} fill="none" stroke="var(--color-accent-solid)" strokeWidth="2" strokeLinejoin="round" />
-        {points.map((p, i) => (
-          <g key={i} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)}>
-            <rect x={x(i) - 14} y={PAD.t} width="28" height={h - PAD.t - PAD.b} fill="transparent" />
-            {hover === i && <line x1={x(i)} x2={x(i)} y1={PAD.t} y2={h - PAD.b} stroke="var(--color-border)" />}
-            <circle cx={x(i)} cy={y(p.rating)} r={hover === i ? 6 : 4.5} fill={p.start ? "var(--color-card)" : tierOf(p.rating).color} stroke="var(--color-card)" strokeWidth="2" />
-          </g>
-        ))}
-        {(w - PAD.l - PAD.r) / contests.length >= 48 &&
-          contests.map((c, i) => (
-            <text key={c.assessmentId} x={x(i + 1)} y={h - 10} textAnchor="middle" className="rt-ax">
-              {new Date(c.endedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-            </text>
-          ))}
-        <text x={x(0)} y={h - 10} textAnchor="middle" className="rt-ax">
-          Start
-        </text>
-      </svg>
-      {hp && (
-        <div className="rt-tip" style={{ left: Math.min(Math.max(x(hover), 90), w - 90), top: y(hp.rating) - 10 }}>
-          {hp.start ? (
-            <b>Start · 0</b>
-          ) : (
-            <>
-              <b>{hp.title}</b>
-              <span>
-                {fmtDay(hp.endedAt)} · +{fmtRating(hp.score)}
-              </span>
-              <span style={{ color: tierOf(hp.rating).color }}>
-                Rating {fmtRating(hp.rating)} · {tierOf(hp.rating).name}
-              </span>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 const RANGES = [
   ["all", "All", null],
