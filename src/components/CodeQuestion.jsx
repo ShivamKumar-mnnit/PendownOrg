@@ -4,7 +4,7 @@ import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
 import { Check, FlaskConical, Lock, Play, X } from "lucide-react";
 import RunOutput from "./RunOutput";
 import Statement from "./Statement";
-import { runCode } from "../lib/compiler";
+import { explainResult, normalizeOutput, runCode } from "../lib/compiler";
 import { LANGUAGES, getLanguage } from "../lib/editorLanguages";
 import { useIsDark } from "../lib/useIsDark";
 
@@ -36,11 +36,17 @@ export default function CodeQuestion({ q, answer, onAnswer, drafts, ask = async 
   const extensions = useMemo(() => [language.extension()], [language]);
   const isAnswer = answer?.language === lang && answer?.code === code;
   const cases = p.testCases || [];
-  const [tab, setTab] = useState(tests && cases.length ? "cases" : "custom");
+  const examples = p.examples || [];
+  // The examples first (not scored, run here), then the test cases of the question (run on the server).
+  const items = [
+    ...examples.map((x, n) => ({ key: `e${n}`, label: `Example ${n + 1}`, input: x.input, expectedOutput: x.output, example: n })),
+    ...cases.map((c) => ({ key: `c${c.number}`, label: c.hidden ? `Hidden ${c.number}` : `Case ${c.number}`, hidden: c.hidden, input: c.input, expectedOutput: c.expectedOutput, number: c.number })),
+  ];
+  const [tab, setTab] = useState(tests && items.length ? "cases" : "custom");
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState(() => tests?.results.get(q.id) || null);
   const [checkErr, setCheckErr] = useState("");
-  const [open, setOpen] = useState(() => cases.find((c) => !c.hidden)?.number || null);
+  const [open, setOpen] = useState(() => items.find((x) => !x.hidden)?.key || null);
   useEffect(() => {
     if (current) current.current = { id: q.id, language: lang, code };
   }, [current, q.id, lang, code]);
@@ -57,22 +63,35 @@ export default function CodeQuestion({ q, answer, onAnswer, drafts, ask = async 
     setRun(null);
     setRunErr("");
   }
+  /** The examples, one after the other, with the compiler the Run button uses. */
+  async function runExamples() {
+    const out = [];
+    for (const x of examples) {
+      try {
+        const res = await runCode({ language: lang, code, stdin: x.input });
+        const ok = explainResult(res, lang)?.kind === "ok" && normalizeOutput(res.stdout) === normalizeOutput(x.output);
+        out.push({ passed: ok, stdout: res.stdout, stderr: res.stderr || (res.error && !res.stdout ? res.error : "") });
+      } catch (e) {
+        out.push({ passed: false, stdout: "", stderr: e.message });
+      }
+    }
+    return out;
+  }
   async function doCheck() {
     setChecking(true);
     setCheckErr("");
     onAnswer({ language: lang, code });
-    try {
-      const r = await tests.run(lang, code);
-      tests.results.set(q.id, { ...r, language: lang, code });
-      setCheck({ ...r, language: lang, code });
-    } catch (e) {
-      setCheckErr(e.message);
-    }
+    const [server, local] = await Promise.allSettled([cases.length ? tests.run(lang, code) : Promise.resolve(null), runExamples()]);
+    const next = { ...(server.value || {}), examples: local.value || [], language: lang, code };
+    if (server.status === "rejected") setCheckErr(server.reason.message);
+    tests.results.set(q.id, next);
+    setCheck(next);
     setChecking(false);
   }
-  const results = check?.cases || [];
-  const shown = cases.find((c) => c.number === open && !c.hidden);
-  const shownResult = shown && results[shown.number - 1];
+  const resultOf = (x) => (x.example !== undefined ? check?.examples?.[x.example] : check?.cases?.[x.number - 1]);
+  const shown = items.find((x) => x.key === open && !x.hidden);
+  const shownResult = shown && resultOf(shown);
+  const exPassed = (check?.examples || []).filter((x) => x.passed).length;
 
   async function doRun() {
     setRunning(true);
@@ -117,7 +136,7 @@ export default function CodeQuestion({ q, answer, onAnswer, drafts, ask = async 
             </button>
           </p>
         )}
-        {tests && cases.length > 0 && (
+        {tests && items.length > 0 && (
           <div className="tc-tabs" role="tablist" aria-label="How to run your code">
             <button type="button" role="tab" aria-selected={tab === "cases"} className={tab === "cases" ? "on" : ""} onClick={() => setTab("cases")}>
               Test cases
@@ -129,7 +148,13 @@ export default function CodeQuestion({ q, answer, onAnswer, drafts, ask = async 
         )}
         {tab === "cases" ? (
           <div className="tc">
-            {check && (
+            {check?.examples?.length > 0 && (
+              <p className={`tc-ex ${exPassed === check.examples.length ? "all" : "none"}`} role="status">
+                {exPassed === check.examples.length ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
+                Examples: {exPassed} of {check.examples.length} correct <small>(not scored)</small>
+              </p>
+            )}
+            {check?.verdict && (
               <p className={`tc-sum ${check.verdict.toLowerCase()}`} role="status">
                 {check.verdict === "ALL" ? <Check className="h-5 w-5" /> : check.verdict === "SOME" ? <FlaskConical className="h-5 w-5" /> : <X className="h-5 w-5" />}
                 <b>{check.verdict === "ALL" ? "All test cases passed" : check.verdict === "SOME" ? "Partially passed" : "No test case passed"}</b>
@@ -140,22 +165,22 @@ export default function CodeQuestion({ q, answer, onAnswer, drafts, ask = async 
               </p>
             )}
             <div className="tc-list">
-              {cases.map((c) => {
-                const r = results[c.number - 1];
-                const state = r ? (r.passed ? " pass" : " fail") : "";
+              {items.map((x) => {
+                const res = resultOf(x);
+                const state = res ? (res.passed ? " pass" : " fail") : "";
                 return (
                   <button
-                    key={c.number}
+                    key={x.key}
                     type="button"
-                    className={`tc-case${state}${open === c.number && !c.hidden ? " on" : ""}`}
-                    disabled={c.hidden}
-                    title={c.hidden ? "Hidden test case: you only see whether it passed" : undefined}
-                    aria-label={`${c.hidden ? "Hidden test case" : "Test case"} ${c.number}${r ? (r.passed ? ", passed" : ", failed") : ""}`}
-                    onClick={() => setOpen(c.number)}
+                    className={`tc-case${state}${open === x.key && !x.hidden ? " on" : ""}${x.example !== undefined ? " ex" : ""}`}
+                    disabled={x.hidden}
+                    title={x.hidden ? "Hidden test case: you only see whether it passed" : undefined}
+                    aria-label={`${x.label}${res ? (res.passed ? ", correct" : ", wrong") : ""}`}
+                    onClick={() => setOpen(x.key)}
                   >
-                    {c.hidden && <Lock className="h-3.5 w-3.5" />}
-                    {c.hidden ? `Hidden ${c.number}` : `Case ${c.number}`}
-                    {r && (r.passed ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />)}
+                    {x.hidden && <Lock className="h-3.5 w-3.5" />}
+                    {x.label}
+                    {res && (res.passed ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />)}
                   </button>
                 );
               })}
@@ -172,7 +197,7 @@ export default function CodeQuestion({ q, answer, onAnswer, drafts, ask = async 
                 </div>
                 {shownResult && (
                   <div className={shownResult.passed ? "pass" : "fail"}>
-                    <small>Your output</small>
+                    <small>Your output {shownResult.passed ? "· correct" : "· wrong"}</small>
                     <pre className="out">
                       {shownResult.stdout || (shownResult.stderr ? "" : "(no output)")}
                       {shownResult.stderr ? <span className="text-rose-500">{shownResult.stderr}</span> : null}
@@ -185,7 +210,7 @@ export default function CodeQuestion({ q, answer, onAnswer, drafts, ask = async 
             {cases.some((c) => c.hidden) && <p className="note tc-note"><Lock className="h-3.5 w-3.5" /> Hidden test cases show only whether your code passed.</p>}
             <div className="row" style={{ marginTop: 10, alignItems: "center" }}>
               <button type="button" className="btn" disabled={checking || !code.trim()} onClick={doCheck}>
-                <Play className="h-4 w-4" /> {checking ? "Running the test cases…" : "Run test cases"}
+                <Play className="h-4 w-4" /> {checking ? "Running…" : examples.length && cases.length ? "Run examples and test cases" : cases.length ? "Run test cases" : "Run examples"}
               </button>
               <span className="note" style={{ margin: 0, fontSize: 12.5 }}>Your code is saved when you run it.</span>
             </div>
