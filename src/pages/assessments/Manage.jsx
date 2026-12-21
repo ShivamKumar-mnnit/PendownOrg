@@ -7,7 +7,8 @@ import { TYPES, adel, apost, aput, enterFullScreen, fmtMinutes, ms, num, plural,
 import { fmtWhen } from "../../lib/data";
 import { usePageSEO } from "../../lib/seo";
 import InfoForm from "./InfoForm";
-import { CopyLink, Crumbs, Modal, PhaseTag } from "./parts";
+import { CopyLink, Crumbs, Modal, PhaseTag, RatedTag } from "./parts";
+import { isSuperAdmin, useAccount } from "../../lib/account";
 import QuestionForm from "./QuestionForm";
 import Students from "./Students";
 
@@ -60,6 +61,9 @@ export default function Manage() {
 
   const tab = TABS.some(([t]) => t === params.get("tab")) ? params.get("tab") : "test";
   const published = a.status === "PUBLISHED";
+  const setRated = (rated) =>
+    (rated || confirm("Make it unrated? Its scores stop counting for the students' contest rating.")) &&
+    run("rated", async () => setView(await aput(`/admin/assessments/${a.id}/rated`, { rated })));
   const url = `${location.origin}/assessments/${a.id}`;
 
   async function run(name, fn) {
@@ -98,7 +102,10 @@ export default function Manage() {
       <Crumbs items={[["Assessments", "/assessments"], ["Dashboard", "/assessments/dashboard"], [a.title]]} />
       <header className="as-head">
         <div>
-          <PhaseTag phase={view.phase} />
+          <div className="as-tags">
+            <PhaseTag phase={view.phase} />
+            {a.rated && <RatedTag />}
+          </div>
           <h1 style={{ marginTop: 8 }}>{a.title}</h1>
         </div>
         <div className="as-head-act">
@@ -159,6 +166,7 @@ export default function Manage() {
                 </div>
               ))}
             </dl>
+            <RatedSwitch rated={a.rated} busy={busy === "rated"} disabled={!!busy} onChange={setRated} />
             <div className="mng-act">
               {view.editable && (
                 <button type="button" className="btn ghost sm" onClick={() => setModal("info")}>
@@ -380,5 +388,22 @@ export function QuestionView({ q }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Rated contest: only a super administrator can change it; the others see whether it is rated. */
+function RatedSwitch({ rated, busy, disabled, onChange }) {
+  const { user } = useAccount();
+  if (!isSuperAdmin(user))
+    return <p className="note mng-rated">{rated ? "Rated contest: the scores add to the students' contest rating." : "Not rated. A super admin can make it a rated contest."}</p>;
+  return (
+    <label className="mng-rated mng-sw">
+      <input type="checkbox" checked={!!rated} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span aria-hidden="true" />
+      <div>
+        <b>{busy ? "Saving…" : "Rated contest"}</b>
+        <small>Scores add to each student's contest rating once the assessment has ended and been scored.</small>
+      </div>
+    </label>
   );
 }

@@ -453,3 +453,20 @@ li.open .mng-open > svg { rotate: 180deg; }
 @media (prefers-reduced-motion: reduce) {
   .tk-ring, .tk-tile, .bot-body, .bot-arm, .bot-shadow, .bot-eyes rect, .bot-bulb, .bot-say, .as-live { animation: none; }
 }
+
+/* ---- rated contests ---- */
+.as-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag.rated { display: inline-flex; align-items: center; gap: 4px; color: #b45309; background: color-mix(in srgb, #f59e0b 16%, transparent); }
+:root.dark .tag.rated { color: #fbbf24; }
+.as-row-title .tag.rated, .dsh-card-top .tag.rated { margin-left: 6px; }
+.mng-rated { grid-column: 1 / -1; margin: 0; }
+.mng-sw { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; cursor: pointer; }
+.mng-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mng-sw > span { flex: none; position: relative; width: 40px; height: 22px; margin-top: 1px; border-radius: 999px; background: var(--color-border); transition: background 0.15s; }
+.mng-sw > span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.15s; }
+.mng-sw input:checked + span { background: #d97706; }
+.mng-sw input:checked + span::after { transform: translateX(18px); }
+.mng-sw input:focus-visible + span { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.mng-sw input:disabled + span { opacity: 0.6; }
+.mng-sw div { display: grid; gap: 2px; }
+.mng-sw small { color: var(--color-fg-muted); font-size: 13px; }

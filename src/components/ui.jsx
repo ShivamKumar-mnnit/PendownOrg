@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 
 /** A number card: label, value and an icon in a soft colour (tone t1 to t7). Used by the dashboards. */
-export function Tile({ icon: Icon, tone, label, value, hint, children }) {
-  return (
-    <div className="tile">
+export function Tile({ icon: Icon, tone, label, value, hint, children, to, onClick, active }) {
+  const body = (
+    <>
       <span className={`tile-ic ${tone}`}>
         <Icon className="h-5 w-5" />
       </span>
@@ -13,8 +13,17 @@ export function Tile({ icon: Icon, tone, label, value, hint, children }) {
         {children}
         {hint && <small>{hint}</small>}
       </div>
-    </div>
+    </>
   );
+  // A tile that opens something: a link, or a button that toggles a panel.
+  if (to) return <Link className="tile tile-link" to={to}>{body}</Link>;
+  if (onClick)
+    return (
+      <button type="button" className={`tile tile-link${active ? " on" : ""}`} onClick={onClick} aria-expanded={!!active}>
+        {body}
+      </button>
+    );
+  return <div className="tile">{body}</div>;
 }
 
 /** Section heading: an optional small eyebrow label, a title and an optional lead paragraph. */

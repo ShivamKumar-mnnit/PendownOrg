@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, ChevronRight, Copy, Play, Star, X } from "lucide-react";
+import { Check, ChevronRight, Copy, Play, Star, Trophy, X } from "lucide-react";
 import { PHASES, enterFullScreen, entryApi, fmtCountdown, nextStep } from "../../lib/assessments";
 import { useAccount } from "../../lib/account";
 import "./assessments.css";
@@ -26,6 +26,15 @@ export function PhaseTag({ phase }) {
     <span className={`tag ${tone}`}>
       {phase === "ONGOING" && <i className="as-live" aria-hidden="true" />}
       {text}
+    </span>
+  );
+}
+
+/** A rated contest: its scores add to the students' contest rating. */
+export function RatedTag() {
+  return (
+    <span className="tag rated" title="Scores of this assessment add to the contest rating">
+      <Trophy className="h-3.5 w-3.5" /> Rated
     </span>
   );
 }

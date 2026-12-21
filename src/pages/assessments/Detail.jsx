@@ -8,7 +8,7 @@ import { aget, entryApi, fmtMinutes, fmtTime, ms, num, nextStep, plural, useAsse
 import { fmtWhen } from "../../lib/data";
 import { usePageSEO } from "../../lib/seo";
 import { Tile } from "./Analytics";
-import { Crumbs, EntryAction, PhaseTag } from "./parts";
+import { Crumbs, EntryAction, PhaseTag, RatedTag } from "./parts";
 
 // One assessment for students. This is the page the admin shares.
 
@@ -96,7 +96,10 @@ export default function Detail() {
       <Crumbs items={[["Assessments", "/assessments"], [a.title]]} />
       <header className="as-hero">
         <div className="as-hero-main">
-          <PhaseTag phase={phase} />
+          <div className="as-tags">
+            <PhaseTag phase={phase} />
+            {a.rated && <RatedTag />}
+          </div>
           <h1>{a.title}</h1>
           <p>
             {fmtWhen(a.startsAt)} · {fmtMinutes(a.durationMinutes)} · {plural(a.questionCount, "question")} · {plural(num(a.totalMarks), "mark")}

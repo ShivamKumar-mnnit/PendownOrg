@@ -7,7 +7,7 @@ import { num, plural, useAssess } from "../../lib/assessments";
 import { fmtWhen, itemsOf } from "../../lib/data";
 import { usePageSEO } from "../../lib/seo";
 import { Tile } from "./Analytics";
-import { Crumbs, PhaseTag, Stars } from "./parts";
+import { Crumbs, PhaseTag, RatedTag, Stars } from "./parts";
 
 // The numbers of all assessments an admin manages, and one small card for each of them. A card
 // opens the analytics of that assessment, or its panel while there is nothing to analyse yet.
@@ -94,6 +94,7 @@ export default function Dashboard() {
             <li key={a.id} className="dsh-card">
               <div className="dsh-card-top">
                 <PhaseTag phase={a.phase} />
+                {a.rated && <RatedTag />}
                 {a.counts.averageRating ? (
                   <span className="dsh-rate">
                     <Star size={14} /> {num(a.counts.averageRating)}

@@ -1,10 +1,14 @@
 import { Fragment, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
-import { CalendarDays, Crown, KeyRound, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
+import { BadgeCheck, CalendarDays, Crown, LayoutDashboard, LogOut, MailWarning, ShieldCheck, Trophy } from "lucide-react";
 import { Page, Tile } from "../components/ui";
 import { auth } from "../lib/auth";
 import { useProfile } from "../lib/profile";
 import ActivityFeed from "../components/ActivityFeed";
+import ActivityCalendar from "../components/ActivityCalendar";
+import ContestRating from "../components/ContestRating";
+import { useAssess } from "../lib/assessments";
+import { fmtRating, tierOf } from "../lib/rating";
 import Announcements from "../components/Announcements";
 import MyDetails from "../components/MyDetails";
 import MyRequests from "../components/MyRequests";
@@ -28,7 +32,18 @@ function Profile({ user, features }) {
   const courseGrants = (user.grants || []).filter((g) => g.type !== "feature");
   const admin = isAdminRole(user);
   const premium = owned.length + courseGrants.length;
-  const signIn = [user.hasPassword !== false && "Password", ...(user.linkedProviders || []).map((p) => PROVIDERS.find(([id]) => id === p.provider)?.[1] || p.provider)].filter(Boolean);
+  // The plan shown on the tile: a paid one first, then anything else owned.
+  const plan = (owned.find(([, f]) => f.paid) || owned[0])?.[1];
+  const planName = plan ? plan.title : courseGrants.length ? (courseGrants.length === 1 ? "1 course" : `${courseGrants.length} courses`) : "Free";
+  const planHint = plan ? (plan.paid ? (plan.expiresAt ? `Until ${fmtDay(plan.expiresAt)}` : "Lifetime") : "Free for everyone") : premium ? "Premium courses" : "Free courses, problems and compiler";
+  const rating = useAssess("/my/rating");
+  const [showRating, setShowRating] = useState(false);
+  const tier = tierOf(rating.data?.rating || 0);
+
+  function toggleRating() {
+    setShowRating((v) => !v);
+    if (!showRating) setTimeout(() => document.getElementById("rating-analytics")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }
 
   return (
     <Page>
@@ -53,11 +68,31 @@ function Profile({ user, features }) {
       </div>
 
       <div className="tiles four" style={{ marginBottom: 20 }}>
-        <Tile icon={ShieldCheck} tone="t3" label="Account type" value={ROLE_LABELS[user.role] || "Student"} hint={user.emailVerified ? "Email verified" : "Email not verified"} />
+        <Tile icon={ShieldCheck} tone="t3" label="Account type" value={ROLE_LABELS[user.role] || "Student"}>
+          {user.emailVerified ? (
+            <small className="tile-status ok">
+              <BadgeCheck className="h-4 w-4" /> Email verified
+            </small>
+          ) : (
+            <small className="tile-status bad">
+              <MailWarning className="h-4 w-4" /> Email not verified
+            </small>
+          )}
+        </Tile>
         <Tile icon={CalendarDays} tone="t5" label="Member since" value={user.createdAt ? fmtDay(user.createdAt) : "—"} />
-        <Tile icon={Crown} tone="t6" label="Premium access" value={premium ? premium : "Free"} hint={premium ? (premium === 1 ? "1 plan or course" : `${premium} plans and courses`) : "Free courses, problems and compiler"} />
-        <Tile icon={KeyRound} tone="t2" label="Sign-in" value={signIn.length ? signIn.join(", ") : "Email code"} />
+        <Tile icon={Crown} tone="t6" label="Premium access" value={planName} to="/pricing">
+          <small>{planHint}</small>
+          <span className="tile-cta">{plan?.paid ? "Change plan" : "Upgrade plan"} →</span>
+        </Tile>
+        <Tile icon={Trophy} tone="t2" label="Contest rating" value={rating.error ? "—" : rating.loading ? "…" : fmtRating(rating.data?.rating)} onClick={toggleRating} active={showRating}>
+          <small className="tile-status" style={{ color: tier.color }}>
+            {rating.error ? "Not available right now" : `${tier.name} · ${rating.data?.contests?.length || 0} rated ${rating.data?.contests?.length === 1 ? "contest" : "contests"}`}
+          </small>
+          <span className="tile-cta">{showRating ? "Hide rating analytics" : "Rating analytics"} →</span>
+        </Tile>
       </div>
+
+      {showRating && <ContestRating data={rating.data} onClose={() => setShowRating(false)} />}
 
       <Announcements />
 
@@ -74,36 +109,7 @@ function Profile({ user, features }) {
         <MyRequests user={user} />
       </div>
 
-      <div className="panel" style={{ marginTop: 20 }}>
-        <h3 style={{ fontSize: 19, display: "flex", gap: 8, alignItems: "center" }}>
-          <Crown className="h-5 w-5" /> Your premium access
-        </h3>
-        {features === null ? (
-          <p className="note">Nothing premium yet. Free courses, problems and the compiler are open to you.</p>
-        ) : (
-          <>
-            {!owned.length && !courseGrants.length && <p className="note">Nothing premium yet. Free courses, problems and the compiler are open to you.</p>}
-            <ul className="ck">
-              {owned.map(([id, f]) => (
-                <li key={id}>
-                  <b style={{ color: "var(--color-fg)" }}>{f.title}</b>
-                  {f.paid ? (f.expiresAt ? ` · until ${fmtDay(f.expiresAt)}` : " · lifetime") : " · free for everyone"}
-                </li>
-              ))}
-              {courseGrants.map((g, i) => (
-                <li key={i}>
-                  <Link className="linkish" to={`/courses/${g.type === "course" ? g.id : g.courseId}`}>
-                    {g.type === "course" ? `Course: ${g.id}` : `Module of ${g.courseId}`}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <Link className="btn ghost" to="/premium" style={{ marginTop: 14 }}>
-          See premium plans
-        </Link>
-      </div>
+      <ActivityCalendar />
 
       <ActivityFeed user={user} />
     </Page>

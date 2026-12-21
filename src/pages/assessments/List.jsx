@@ -7,7 +7,7 @@ import { isAdminRole, useAccount } from "../../lib/account";
 import { fmtMinutes, num, plural, useAssess, useServerNow } from "../../lib/assessments";
 import { fmtWhen, itemsOf } from "../../lib/data";
 import { usePageSEO } from "../../lib/seo";
-import { EntryAction, PhaseTag } from "./parts";
+import { EntryAction, PhaseTag, RatedTag } from "./parts";
 
 // All published assessments. The ones going on now come first, without a heading, then Upcoming
 // (soonest first), then Past (latest first). Admins also see their drafts and the buttons to
@@ -26,6 +26,7 @@ function Row({ a, entry, now, managed, onChange, onError }) {
             {a.title}
           </Link>
           {a.phase === "ONGOING" && <PhaseTag phase="ONGOING" />}
+          {a.rated && <RatedTag />}
         </div>
         <div className="as-metas">
           <span>
