@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { buildAdminWaLink } from "../lib/whatsapp";
 
 const CONTACT_EMAIL = "anobyt@anobyt.in";
 const YEAR = new Date().getFullYear();
@@ -60,11 +59,9 @@ export default function Footer() {
             <p>1:1 mock interviews and mentorship for college students. Real mentors, honest feedback, no clunky dashboards.</p>
             <a
               className="fbox"
-              href={buildAdminWaLink("Hi Anobyt! I'd like updates on slots & prep tips.")}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Slots and prep tips")}`}
             >
-              <b>Chat with us</b>
+              <b>E-mail us</b>
               <span>Slot openings and prep tips</span>
             </a>
             <Link className="fbox" to="/about#contact">

@@ -7,15 +7,15 @@ import Reveal from "../components/Reveal";
 const FAQS = [
   {
     q: "Is Anobyt free?",
-    a: "It depends on your college's partnership or the type of session you book. Message us on WhatsApp and we'll tell you exactly what applies to you before you commit to anything.",
+    a: "It depends on your college's partnership or the type of session you book. E-mail us and we'll tell you exactly what applies to you before you commit to anything.",
   },
   {
     q: "How do I book a session?",
-    a: "Go to the Book a Session page, fill in your name, phone, session type, and domain, and confirm. We'll match you with a mentor and follow up with your slot on WhatsApp.",
+    a: "Go to the Book a Session page, fill in your name, phone, session type, and domain, and confirm. We'll match you with a mentor and follow up with your slot by e-mail.",
   },
   {
     q: "What if I need to reschedule?",
-    a: "Just message us on WhatsApp — no forms, no cancellation flow to navigate. We'll find a new slot that works.",
+    a: "Just e-mail us — no forms, no cancellation flow to navigate. We'll find a new slot that works.",
   },
   {
     q: "Do I need prior interview experience?",

@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import { Send } from "lucide-react";
 import { REQUEST_KINDS, useRequests } from "../lib/profile";
-import { buildAdminWaLink } from "../lib/whatsapp";
+import { buildMailLink } from "../lib/contact";
 import { fmtDay } from "../lib/data";
 
 /** Requests this person has sent (school workshop bookings, …), newest first. */
@@ -32,7 +32,7 @@ export default function MyRequests({ user }) {
                     {REQUEST_KINDS[r.kind] || "Request"} · {fmtDay(r.createdAt)}
                   </small>
                 </span>
-                <span className="req-status">Sent on WhatsApp</span>
+                <span className="req-status">Sent</span>
               </button>
               {open === r.id && (
                 <div className="req-body">
@@ -46,8 +46,8 @@ export default function MyRequests({ user }) {
                         </Fragment>
                       ))}
                   </dl>
-                  <a className="btn ghost" style={{ marginTop: 12 }} href={buildAdminWaLink(`Hi Anobyt! Following up on my request: ${r.title} (sent ${fmtDay(r.createdAt)}).`)} target="_blank" rel="noopener noreferrer">
-                    Follow up on WhatsApp
+                  <a className="btn ghost" style={{ marginTop: 12 }} href={buildMailLink(`Follow-up: ${r.title}`, `Hi Anobyt! Following up on my request: ${r.title} (sent ${fmtDay(r.createdAt)}).`)}>
+                    Follow up by e-mail
                   </a>
                 </div>
               )}

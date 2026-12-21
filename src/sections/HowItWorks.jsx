@@ -16,8 +16,8 @@ const STEPS = [
   },
   {
     icon: MessageCircle,
-    title: "Confirm on WhatsApp",
-    desc: "We message you your slot directly on WhatsApp — no login needed.",
+    title: "Get your confirmation",
+    desc: "We e-mail you your slot directly — no login needed.",
   },
   {
     icon: Video,

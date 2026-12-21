@@ -1,7 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
-import WhatsAppButton from "./WhatsAppButton";
 import PlacementAssist from "./PlacementAssist";
 import InterviewPopup from "./InterviewPopup";
 import PromoPopup from "./codevita/PromoPopup";
@@ -36,7 +35,6 @@ export default function Layout() {
       </main>
       <Footer />
       {showFloaters && !forSchools && <PlacementAssist />}
-      {showFloaters && <WhatsAppButton />}
       {!forSchools && <PromoPopup />}
       {!forSchools && <InterviewPopup />}
     </div>

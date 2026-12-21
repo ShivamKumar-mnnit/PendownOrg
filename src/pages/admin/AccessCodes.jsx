@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
-import { Copy, Pause, Play, Trash2 } from "lucide-react";
-import WhatsAppIcon from "../../components/WhatsAppIcon";
+import { Copy, Mail, Pause, Play, Trash2 } from "lucide-react";
 import { adminList, createCode, deleteCode, listCodes, updateCode } from "../../lib/contentApi";
 import { Field, Gate, SectionTop } from "./shared";
 import { fmtDate, useAdminData } from "./adminUtils";
@@ -96,8 +95,8 @@ export default function AccessCodes() {
               <span>
                 Created <b className="mono">{created.code}</b>
               </span>
-              <a className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(shareText(created))}`} target="_blank" rel="noopener noreferrer">
-                <WhatsAppIcon className="h-4 w-4" /> Send on WhatsApp
+              <a className="btn ghost" href={`mailto:?subject=${encodeURIComponent("Your Anobyt access code")}&body=${encodeURIComponent(shareText(created))}`}>
+                <Mail className="h-4 w-4" /> Send by e-mail
               </a>
             </div>
           )}
@@ -144,8 +143,8 @@ export default function AccessCodes() {
                         <button type="button" className="ib" title={copied === c.code ? "Copied" : "Copy code"} onClick={() => copy(c)}>
                           <Copy className="h-4 w-4" />
                         </button>
-                        <a className="ib" title="Send on WhatsApp" href={`https://wa.me/?text=${encodeURIComponent(shareText(c))}`} target="_blank" rel="noopener noreferrer">
-                          <WhatsAppIcon className="h-4 w-4" />
+                        <a className="ib" title="Send by e-mail" href={`mailto:?subject=${encodeURIComponent("Your Anobyt access code")}&body=${encodeURIComponent(shareText(c))}`}>
+                          <Mail className="h-4 w-4" />
                         </a>
                         <button type="button" className="ib" title={c.active ? "Turn off (locks content)" : "Turn on"} onClick={() => act(() => updateCode(c.code, { active: !c.active }))}>
                           {c.active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}

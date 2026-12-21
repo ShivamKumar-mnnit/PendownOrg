@@ -39,7 +39,7 @@ export default function Buy({ item, price, label, className = "btn", onDone }) {
       }
       setBusy(false);
     } else if (cfg?.upi) setUpiOpen(true);
-    else setMsg("Online payments aren't set up yet. Message us on WhatsApp to buy.");
+    else setMsg("Online payments aren't set up yet. E-mail us at anobyt@anobyt.in to buy.");
   }
 
   return (

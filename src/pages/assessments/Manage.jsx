@@ -200,8 +200,8 @@ export default function Manage() {
           </p>
           <CopyLink url={url} />
           <p style={{ margin: "14px 0 0" }}>
-            <a className="btn ghost sm" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${a.title}\n${fmtWhen(a.startsAt)}\nEnroll here: ${url}`)}`}>
-              Share on WhatsApp
+            <a className="btn ghost sm" href={`mailto:?subject=${encodeURIComponent(a.title)}&body=${encodeURIComponent(`${a.title}\n${fmtWhen(a.startsAt)}\nEnroll here: ${url}`)}`}>
+              Share by e-mail
             </a>
           </p>
         </Modal>

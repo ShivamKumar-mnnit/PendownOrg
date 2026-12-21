@@ -1,7 +1,7 @@
 // A signed-in person's extra details (phone, organisation, city, role) and the requests they've
 // sent (school workshop bookings, …). The auth service only stores name + email, and there is no
 // other backend for this yet, so both live in this browser, keyed by the auth user id.
-// Requests reach the Anobyt team over WhatsApp (src/lib/whatsapp.js).
+// Requests reach the Anobyt team by e-mail (src/lib/contact.js).
 //
 // When a backend endpoint exists, swap read/write here for API calls; the hooks stay the same.
 

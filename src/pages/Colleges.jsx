@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BarChart3, BookOpen, Brain, Building2, Calculator, Check, ClipboardCheck, Code2, FileText, GitBranch, Globe, Mic, SquareTerminal, Trophy, Users } from "lucide-react";
 import { Head } from "../components/ui";
-import WhatsAppIcon from "../components/WhatsAppIcon";
 import { WorkshopBooking } from "../components/WorkshopKit";
-import { CONTACT_EMAIL, buildAdminWaLink, buildMailLink } from "../lib/whatsapp";
+import { CONTACT_EMAIL, buildMailLink } from "../lib/contact";
 import { COMPANIES } from "../lib/companyPrep";
 import { usePageSEO } from "../lib/seo";
 
@@ -256,7 +255,6 @@ const BOOKING = {
   kind: "college",
   path: "/colleges",
   formTitle: "Book a workshop for your college",
-  waIntro: "Hi Anobyt! I'd like to book a workshop for our college.",
   requestTitle: "College workshop",
   orgWord: "College",
   org: { label: "College name", placeholder: "e.g. United College of Engineering", error: "Enter the college name." },
@@ -277,7 +275,6 @@ export default function Colleges() {
       "Placement preparation for college students and workshops for colleges: coding problems, mock tests, DSA bootcamps, aptitude, mock interview drives and resume clinics. On campus or online.",
     path: "/colleges",
   });
-  const wa = buildAdminWaLink("Hi Anobyt! I'd like to know about workshops for our college.");
 
   return (
     <>
@@ -481,9 +478,6 @@ export default function Colleges() {
               Share a few details and we'll call you within a day with a plan and a quote. Not sure what to pick? Choose "Not sure yet" and we'll suggest a plan for your batches.
             </Head>
             <div className="row">
-              <a className="btn ghost" href={wa} target="_blank" rel="noopener noreferrer">
-                <WhatsAppIcon className="h-4 w-4" /> WhatsApp
-              </a>
               <a className="btn ghost" href={buildMailLink("College workshop")}>
                 {CONTACT_EMAIL}
               </a>

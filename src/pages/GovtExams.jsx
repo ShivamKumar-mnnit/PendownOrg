@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Award, Bell, BookOpen, Briefcase, CalendarDays, ClipboardCheck, ExternalLink, Timer, Users } from "lucide-react";
-import WhatsAppIcon from "../components/WhatsAppIcon";
 import { WorkshopBooking } from "../components/WorkshopKit";
-import { CONTACT_EMAIL, buildAdminWaLink, buildMailLink } from "../lib/whatsapp";
+import { CONTACT_EMAIL, buildMailLink } from "../lib/contact";
 import { fmtDay, itemsOf, useData } from "../lib/data";
 import { usePageSEO } from "../lib/seo";
 import { GOVT_EXAMS, GOVT_FAQ } from "../lib/govExams";
@@ -318,7 +317,6 @@ const BOOKING = {
   kind: "govt",
   path: "/government-exams",
   formTitle: "Book a government exam workshop",
-  waIntro: "Hi Anobyt! I'd like to book a government exam preparation workshop.",
   requestTitle: "Government exam workshop",
   orgWord: "Institute",
   org: { label: "College or institute", placeholder: "e.g. City Career Academy", error: "Enter the college or institute name." },
@@ -341,7 +339,6 @@ export default function GovtExams() {
     // gov.anobyt.in/ returns the homepage HTML and can't carry this page's tags.
     path: "/government-exams",
   });
-  const wa = buildAdminWaLink("Hi Anobyt! I'd like to know about government exam preparation.");
   const latest = useGovFeed("latest");
   const jobs = useGovFeed("jobs");
   const results = useGovFeed("results");
@@ -467,9 +464,6 @@ export default function GovtExams() {
               <p>For colleges, coaching institutes and study groups. Share a few details and we'll call you within a day with a plan and a quote.</p>
             </div>
             <div className="gv-contact">
-              <a className="btn ghost" href={wa} target="_blank" rel="noopener noreferrer">
-                <WhatsAppIcon className="h-4 w-4" /> WhatsApp
-              </a>
               <a className="btn ghost" href={buildMailLink("Government exam workshop")}>
                 {CONTACT_EMAIL}
               </a>

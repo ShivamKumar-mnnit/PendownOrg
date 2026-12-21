@@ -19,7 +19,7 @@ const POINTS = [
   {
     icon: Calendar,
     title: "Slots that work for you",
-    desc: "Pick a time, confirm over WhatsApp, and join by Google Meet.",
+    desc: "Pick a time, get it confirmed by e-mail, and join by Google Meet.",
   },
   {
     icon: GraduationCap,

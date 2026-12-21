@@ -3,7 +3,7 @@
 // this is Anobyt's own completion certificate (like a participation
 // certificate), not a claim of third-party accreditation. Admin generates
 // it once a session has actually happened and shares it with the student
-// manually (e.g. via WhatsApp), same pattern as everything else on the site.
+// manually (e.g. by e-mail), same pattern as everything else on the site.
 
 function wrapCenteredText(ctx, text, x, y) {
   ctx.fillText(text, x, y);

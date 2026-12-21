@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Head, Page } from "../components/ui";
-import WhatsAppIcon from "../components/WhatsAppIcon";
 import Select from "../components/Select";
 import { DOMAIN_LABELS } from "../lib/domains";
-import { buildAdminWaLink, openWhatsApp, normalizePhone } from "../lib/whatsapp";
+import { CONTACT_EMAIL, buildMailLink, normalizePhone, sendContact } from "../lib/contact";
+import { useAccount } from "../lib/account";
 import { usePageSEO } from "../lib/seo";
 import { sendLead } from "../lib/contentApi";
 
@@ -12,29 +12,19 @@ const SESSION_TYPES = ["Mock Interview", "1:1 Mentorship", "Resume & Career Revi
 // Short ids for links such as /book?type=mentorship from the Mentorship page.
 const TYPE_IDS = { mock: SESSION_TYPES[0], mentorship: SESSION_TYPES[1], review: SESSION_TYPES[2] };
 
-const EMPTY_FORM = { name: "", phone: "", sessionType: SESSION_TYPES[0], domain: "", company: "", resume: "" };
+const EMPTY_FORM = { name: "", email: "", phone: "", sessionType: SESSION_TYPES[0], domain: "", company: "", resume: "", website: "" };
 
-const HIGHLIGHTS = ["Matched to a mentor in your domain", "Confirmed on WhatsApp, not email", "Resume reviewed ahead of your session"];
+const HIGHLIGHTS = ["Matched to a mentor in your domain", "Confirmed by e-mail or a call", "Resume reviewed ahead of your session"];
 
-function buildMessage({ name, phone, sessionType, domain, company, resume }) {
-  const lines = [
-    `Hi Anobyt! I'd like to book a *${sessionType}*.`,
-    "",
-    `Name: ${name}`,
-    `Phone: ${phone}`,
-    `Domain: ${domain}`,
-  ];
-  if (company.trim()) lines.push(`Target Company: ${company.trim()}`);
-  if (resume.trim()) lines.push(`Resume: ${resume.trim()}`);
-  lines.push("", "Please share the next available slot. Thank you!");
-  return lines.join("\n");
-}
+/** The booking as label → value, for the e-mail to the team. */
+const bookingFields = ({ sessionType, domain, company, resume }) => ({ "Session type": sessionType, Domain: domain, "Target company": company, Resume: resume });
+const mailBody = (f) => [`Name: ${f.name}`, `Phone: ${f.phone}`, ...Object.entries(bookingFields(f)).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)].join("\n");
 
 export default function Book() {
   usePageSEO({
     title: "Book a Mock Interview or Mentorship Session",
     description:
-      "Register for a 1:1 mock interview or mentorship session. Tell us your domain and we'll match you with a mentor and confirm your slot on WhatsApp.",
+      "Register for a 1:1 mock interview or mentorship session. Tell us your domain and we'll match you with a mentor and confirm your slot by e-mail or a call.",
     path: "/book",
   });
 
@@ -44,9 +34,14 @@ export default function Book() {
 
   const prefillType = TYPE_IDS[searchParams.get("type")] || SESSION_TYPES[0];
 
+  const { user } = useAccount();
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, sessionType: prefillType, company: prefillCompany, domain: prefillDomain }));
   const [errors, setErrors] = useState({});
-  const [submittedLink, setSubmittedLink] = useState(null);
+  const [state, setState] = useState(""); // "" | "sending" | "sent" | error message
+  // Signed in: the account's name and e-mail, unless already typed.
+  useEffect(() => {
+    if (user) setForm((f) => ({ ...f, name: f.name || user.name || "", email: f.email || user.email || "" }));
+  }, [user]);
 
   function update(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -57,6 +52,7 @@ export default function Book() {
     if (!form.name.trim()) next.name = "Enter your full name.";
     const digits = normalizePhone(form.phone);
     if (digits.length !== 12) next.phone = "Enter a valid 10-digit phone number.";
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = "Enter your e-mail so we can confirm your slot.";
     if (!form.domain) next.domain = "Select a domain.";
     return next;
   }
@@ -65,34 +61,36 @@ export default function Book() {
     e.preventDefault();
     const next = validate();
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0 || state === "sending") return;
 
-    // Also lands in the admin Inbox, so a booking isn't lost if the WhatsApp
-    // message is never sent.
+    // Also kept in the admin Inbox of the site.
     sendLead({
       kind: "booking",
       name: form.name.trim(),
       phone: form.phone.trim(),
       data: { sessionType: form.sessionType, domain: form.domain, company: form.company.trim(), resume: form.resume.trim() },
     });
-    const message = buildMessage(form);
-    const link = buildAdminWaLink(message);
-    // Auto-open WhatsApp (addressed to the admin) as part of registering, so
-    // the same message the student sees lands on the admin's WhatsApp too.
-    // WhatsApp itself still requires one tap on "Send" inside the chat that
-    // opens — no website can skip that step — so we also keep the link
-    // visible afterward in case the tab was blocked or the tap was missed.
-    openWhatsApp(link);
-    setSubmittedLink(link);
+    setState("sending");
+    sendContact({
+      kind: "booking",
+      subject: `${form.sessionType} booking${form.company.trim() ? ` (${form.company.trim()})` : ""}`,
+      name: form.name,
+      email: form.email,
+      phone: form.phone,
+      fields: bookingFields(form),
+      website: form.website,
+    })
+      .then(() => setState("sent"))
+      .catch((err) => setState(err?.message || "It couldn't be sent."));
   }
 
   function startOver() {
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, name: user?.name || "", email: user?.email || "" });
     setErrors({});
-    setSubmittedLink(null);
+    setState("");
   }
 
-  if (submittedLink) {
+  if (state === "sent") {
     return (
       <Page narrow={620}>
         <Head title="You're registered!">
@@ -101,15 +99,10 @@ export default function Book() {
         </Head>
         <div className="panel">
           <p style={{ margin: 0, color: "var(--color-fg-muted)" }}>
-            We also opened WhatsApp with your details, addressed to our team. If it opened in another tab, just tap{" "}
-            <b style={{ color: "var(--color-fg)" }}>Send</b> there to complete your registration. If it didn't open, use the
-            button below.
+            Our team got your booking by e-mail. We'll write to <b style={{ color: "var(--color-fg)" }}>{form.email.trim()}</b> or call you
+            with your slot, usually within a day.
           </p>
           <div className="row" style={{ marginTop: 18 }}>
-            <a className="btn" href={submittedLink} target="_blank" rel="noopener noreferrer">
-              <WhatsAppIcon className="h-4 w-4" />
-              Open WhatsApp and send
-            </a>
             <button type="button" className="btn ghost" onClick={startOver}>
               Register another session
             </button>
@@ -123,7 +116,7 @@ export default function Book() {
     <Page narrow={760}>
       <Head title={prefillCompany ? `Let's mock your ${prefillCompany} interview` : "Book a session"}>
         Tell us who you are and what you're prepping for. We'll match you with a mentor in your domain and confirm your slot
-        on WhatsApp.
+        by e-mail or a call.
       </Head>
       <div className="row" style={{ marginBottom: 24 }}>
         {HIGHLIGHTS.map((text) => (
@@ -138,9 +131,16 @@ export default function Book() {
           <Field label="Full name" error={errors.name}>
             <input type="text" value={form.name} onChange={(e) => update("name", e.target.value)} className={inputClass(errors.name)} />
           </Field>
-          <Field label="Phone number" error={errors.phone} hint="We'll contact you on this number via WhatsApp.">
+          <Field label="E-mail" error={errors.email} hint="We confirm your slot here.">
+            <input type="email" value={form.email} onChange={(e) => update("email", e.target.value)} className={inputClass(errors.email)} />
+          </Field>
+        </div>
+
+        <div className="two">
+          <Field label="Phone number" error={errors.phone} hint="We may call you on this number.">
             <input type="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} className={inputClass(errors.phone)} />
           </Field>
+          <div />
         </div>
 
         <div className="two">
@@ -179,12 +179,23 @@ export default function Book() {
           </Field>
         </div>
 
+        <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={(e) => update("website", e.target.value)} />
         <div className="row" style={{ marginTop: 22 }}>
-          <button type="submit" className="btn">
-            Confirm and register
+          <button type="submit" className="btn" disabled={state === "sending"}>
+            {state === "sending" ? "Sending…" : "Confirm and register"}
           </button>
         </div>
-        <div className="note">This also opens WhatsApp with your details ready to send to our team.</div>
+        {state && state !== "sending" ? (
+          <div className="note" role="alert">
+            <span className="bad">We couldn't send it ({state}).</span>{" "}
+            <a className="linkish" href={buildMailLink(`${form.sessionType} booking`, mailBody(form))}>
+              E-mail it to {CONTACT_EMAIL}
+            </a>{" "}
+            instead.
+          </div>
+        ) : (
+          <div className="note">Your booking goes straight to our team by e-mail.</div>
+        )}
       </form>
 
       <div className="note" style={{ marginTop: 20 }}>

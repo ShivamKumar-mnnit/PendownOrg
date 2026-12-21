@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check } from "lucide-react";
-import WhatsAppIcon from "./WhatsAppIcon";
-import { CONTACT_EMAIL, buildAdminWaLink, buildMailLink, openWhatsApp } from "../lib/whatsapp";
+import { Check, Mail, Send } from "lucide-react";
+import { CONTACT_EMAIL, buildMailLink, sendContact } from "../lib/contact";
 import { useAccount } from "../lib/account";
 import { addRequest, getProfile, saveProfile } from "../lib/profile";
 import { post } from "../lib/data";
@@ -63,7 +62,7 @@ function prefill(user) {
   return { ...EMPTY, name: user.name || "", email: user.email || "", phone: p.phone || "", org: p.organization || "", city: p.city || "", role: p.designation || "" };
 }
 
-/** The request as plain lines, used for WhatsApp and for the saved request. */
+/** The request as plain lines, used for the e-mail to the team and for the saved request. */
 function detailLines(b, f) {
   return [
     `${b.orgWord}: ${f.org}${f.city ? `, ${f.city}` : ""}`,
@@ -79,6 +78,9 @@ function detailLines(b, f) {
   ].filter(Boolean);
 }
 
+/** The request could be neither saved nor e-mailed. */
+const failed = (done) => !["saving", "yes", "mailed"].includes(done.saved);
+
 /** Class names: the playful workshop look, or the plain site look (b.plain). */
 const look = (plain) =>
   plain
@@ -86,9 +88,9 @@ const look = (plain) =>
     : { box: "jr-form", btn: "jr-btn", ghost: "jr-btn ghost", green: tint(C.green), orange: tint(C.orange), fun: true, groups: "jr-classes", group: (on) => (on ? "on" : "") };
 
 /**
- * Booking form. Sending needs an Anobyt account: it opens WhatsApp to the Anobyt team with
- * every detail, and saves the same details as a request on the data service, so it shows
- * on the sender's account page and in the admin's requests.
+ * Booking form. Sending needs an Anobyt account: it saves the details as a request on the data
+ * service, which e-mails the Anobyt team, and shows on the sender's account page and in the
+ * admin's requests. If that fails, the details are e-mailed through the contact form instead.
  */
 export function WorkshopBooking({ b }) {
   const { user, loaded } = useAccount();
@@ -135,12 +137,11 @@ function BookingFormFor({ b, user }) {
   const [form, setForm] = useState(() => prefill(user));
   const [prefilled] = useState(() => !!(form.org || form.phone));
   const [errors, setErrors] = useState({});
-  const [done, setDone] = useState(null); // null | { saved: "saving" | "yes" | error message }
+  const [done, setDone] = useState(null); // null | { saved: "saving" | "yes" | "mailed" | error message }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const order = (x) => b.groups.items.indexOf(x);
   const toggle = (g) => setForm((f) => ({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g].sort((x, y) => order(x) - order(y)) }));
   const clean = (f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]));
-  const waText = (f) => [b.waIntro, "", ...detailLines(b, f)].join("\n");
   const k = look(b.plain);
 
   function send(e) {
@@ -155,15 +156,19 @@ function BookingFormFor({ b, user }) {
     if (form.website) return; // honeypot: bots fill the hidden field
 
     const f = clean(form);
-    // Opened straight from the submit click, so browsers don't block it as a pop-up.
-    openWhatsApp(buildAdminWaLink(waText(f)));
     saveProfile(user, { phone: f.phone, organization: f.org, city: f.city, designation: f.role });
+    const fields = Object.fromEntries(detailLines(b, f).map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 2)]));
+    const title = `${b.requestTitle}: ${f.org}`;
     // Shown under "Your requests" on the account page (this device).
-    addRequest(user, b.kind, `${b.requestTitle}: ${f.org}`, Object.fromEntries(detailLines(b, f).map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 2)])));
+    addRequest(user, b.kind, title, fields);
     setDone({ saved: "saving" });
-    post("/requests", { type: "OTHER", title: `${b.requestTitle}: ${f.org}`.slice(0, 200), description: detailLines(b, f).join("\n") })
+    post("/requests", { type: "OTHER", title: title.slice(0, 150), description: detailLines(b, f).join("\n") })
       .then(() => setDone({ saved: "yes" }))
-      .catch((err) => setDone({ saved: err?.message || "It couldn't be saved." }));
+      .catch(() =>
+        sendContact({ kind: b.kind, subject: title, name: f.name, email: f.email || user.email, phone: f.phone, fields })
+          .then(() => setDone({ saved: "mailed" }))
+          .catch((err) => setDone({ saved: err?.message || "It couldn't be sent." })),
+      );
   }
 
   if (done) {
@@ -175,21 +180,21 @@ function BookingFormFor({ b, user }) {
             🎉
           </div>
         )}
-        <h3>Almost done: press Send in WhatsApp</h3>
-        <p>
-          Thanks, {f.name.split(" ")[0]}. WhatsApp opened with your request for {f.org}. Press <b>Send</b> there and we'll call you within a day.
-        </p>
-        <p className="note" role="status">
+        <h3>{done.saved === "saving" ? "Sending your request…" : failed(done) ? "Your request didn't go through" : "Request sent"}</h3>
+        <p role="status">
           {done.saved === "saving"
-            ? "Saving a copy to your account…"
-            : done.saved === "yes"
-              ? "A copy is saved in your account."
-              : `We couldn't save a copy to your account (${done.saved}). Your WhatsApp message is all we need.`}
+            ? `Sending your request for ${f.org} to the Anobyt team.`
+            : failed(done)
+              ? `We couldn't send it (${done.saved}). Please e-mail it to ${CONTACT_EMAIL} instead; the button below fills it in for you.`
+              : `Thanks, ${f.name.split(" ")[0]}. The Anobyt team got your request for ${f.org} by e-mail and will call you within a day.`}
         </p>
+        {done.saved === "yes" && <p className="note">A copy is saved in your account.</p>}
         <div className="row" style={{ justifyContent: "center" }}>
-          <a className={k.btn} style={k.green} href={buildAdminWaLink(waText(f))} target="_blank" rel="noopener noreferrer">
-            <WhatsAppIcon className="h-4 w-4" /> Open WhatsApp again
-          </a>
+          {failed(done) && (
+            <a className={k.btn} style={k.green} href={buildMailLink(`${b.requestTitle}: ${f.org}`, detailLines(b, f).join("\n"))}>
+              <Mail className="h-4 w-4" /> E-mail it to us
+            </a>
+          )}
           {done.saved === "yes" && (
             <Link className={k.ghost} to="/account">
               See it in my account
@@ -286,7 +291,7 @@ function BookingFormFor({ b, user }) {
       </Field>
       <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={set("website")} />
       <button className={k.fun ? "jr-btn jr-wide" : "btn wk-send"} style={{ marginTop: 18, ...k.orange }}>
-        <WhatsAppIcon className="h-4 w-4" /> Send request on WhatsApp{k.fun ? " 🚀" : ""}
+        <Send className="h-4 w-4" /> Send request{k.fun ? " 🚀" : ""}
       </button>
     </form>
   );
@@ -301,7 +306,7 @@ function BookingFormFor({ b, user }) {
 export function WorkshopPage({ p, picker, game }) {
   usePageSEO(p.seo);
   useKitFont();
-  const wa = buildAdminWaLink(p.waHello);
+  const mail = buildMailLink(p.mailSubject);
 
   return (
     <div className="jr">
@@ -326,8 +331,8 @@ export function WorkshopPage({ p, picker, game }) {
               <button type="button" className="jr-btn" style={tint(C.orange)} onClick={scrollToForm}>
                 Book a workshop 🎟️
               </button>
-              <a className="jr-btn ghost" href={wa} target="_blank" rel="noopener noreferrer">
-                <WhatsAppIcon className="h-4 w-4" /> Talk to us on WhatsApp
+              <a className="jr-btn ghost" href={mail}>
+                <Mail className="h-4 w-4" /> E-mail us
               </a>
             </div>
             <div className="jr-chips rise" style={{ animationDelay: ".36s" }}>
@@ -456,14 +461,7 @@ export function WorkshopPage({ p, picker, game }) {
               Share a few details and we'll call you within a day with a plan and a quote.
             </SecHead>
             <div className="jr-ways">
-              <a className="jr-way" style={tint(C.green)} href={wa} target="_blank" rel="noopener noreferrer">
-                <span className="e">💬</span>
-                <span>
-                  <b>Chat on WhatsApp</b>
-                  <small>The fastest way to reach us</small>
-                </span>
-              </a>
-              <a className="jr-way" style={tint(C.blue)} href={buildMailLink(p.mailSubject)}>
+              <a className="jr-way" style={tint(C.blue)} href={mail}>
                 <span className="e">✉️</span>
                 <span>
                   <b>Email us</b>

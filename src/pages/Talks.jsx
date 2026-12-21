@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, MapPin, Mic, PlayCircle, Search, Users } from "lucide-react";
+import { CalendarDays, Mail, MapPin, Mic, PlayCircle, Search, Users } from "lucide-react";
 import { Head, Cards, CTA, Page } from "../components/ui";
-import WhatsAppIcon from "../components/WhatsAppIcon";
 import { isPast, useCollection } from "../lib/contentApi";
 import { EVENT_CATEGORIES, EVENT_MODES } from "../lib/content/defaults";
 import { fmtDay, fmtWhen } from "../lib/eventFormat";
-import { buildAdminWaLink } from "../lib/whatsapp";
+import { buildMailLink } from "../lib/contact";
 import { usePageSEO } from "../lib/seo";
 
 const byStart = (a, b) => (a.start || "9999").localeCompare(b.start || "9999");
@@ -88,7 +87,7 @@ export default function Talks() {
       (mode === "all" || e.mode === mode) &&
       (!needle || [e.title, e.summary, ...e.tags, ...e.speakers.map((s) => s.name)].join(" ").toLowerCase().includes(needle)),
   );
-  const wa = buildAdminWaLink("Hi Anobyt! Please add me to updates about upcoming tech talks and events.");
+  const notify = buildMailLink("Event updates", "Hi Anobyt! Please e-mail me when registrations open for upcoming tech talks and events.");
 
   return (
     <>
@@ -136,10 +135,10 @@ export default function Talks() {
           ) : (
             <div className="feature-ev pipe">
               <span className="eyebrow">Stay in the loop</span>
-              <h3>New events are announced on WhatsApp</h3>
-              <p>Get a message when registrations open for the next talk or workshop.</p>
-              <a className="btn" href={wa} target="_blank" rel="noopener noreferrer" style={{ marginTop: 18 }}>
-                <WhatsAppIcon className="h-4 w-4" /> Notify me
+              <h3>New events are announced here first</h3>
+              <p>Get an e-mail when registrations open for the next talk or workshop.</p>
+              <a className="btn" href={notify} style={{ marginTop: 18 }}>
+                <Mail className="h-4 w-4" /> Notify me
               </a>
             </div>
           )}
@@ -189,8 +188,8 @@ export default function Talks() {
           <div className="empty" style={{ marginTop: 20 }}>
             <b>{tab === "upcoming" ? "No upcoming events match" : "No past events yet"}</b>
             <span>
-              {tab === "upcoming" ? "New events are announced on WhatsApp. " : ""}
-              <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: "var(--color-accent)" }}>
+              {tab === "upcoming" ? "New events are announced here first. " : ""}
+              <a href={notify} style={{ color: "var(--color-accent)" }}>
                 Get notified
               </a>
             </span>

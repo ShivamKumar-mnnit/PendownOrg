@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, ClipboardCheck, Code2, Mail, MessageCircle, Users } from "lucide-react";
+import { BookOpen, ClipboardCheck, Code2, Mail, Users } from "lucide-react";
 import { Head, Page } from "../components/ui";
 import { call } from "../lib/testsApi";
 import { useSettings } from "../lib/contentApi";
-import { buildAdminWaLink } from "../lib/whatsapp";
 import { usePageSEO } from "../lib/seo";
 
 const OFFER = [
@@ -89,12 +88,6 @@ export default function About() {
       </h2>
       <div className="about-contact">
         <div className="about-ways">
-          <a className="fbox" href={buildAdminWaLink("Hi Anobyt! I have a question.")} target="_blank" rel="noopener noreferrer">
-            <b>
-              <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
-            </b>
-            <span>The fastest way to reach us</span>
-          </a>
           <a className="fbox" href={`mailto:${email}`}>
             <b>
               <Mail className="h-4 w-4" /> Email us

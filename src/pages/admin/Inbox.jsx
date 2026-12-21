@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Check, Download, RotateCcw, Trash2 } from "lucide-react";
-import WhatsAppIcon from "../../components/WhatsAppIcon";
+import { Check, Download, Mail, Phone, RotateCcw, Trash2 } from "lucide-react";
 import { deleteLead, listLeads, updateLead } from "../../lib/contentApi";
-import { buildWaLink, normalizePhone } from "../../lib/whatsapp";
+import { normalizePhone } from "../../lib/contact";
 import { Gate, SectionTop } from "./shared";
 import { downloadCsv, fmtDate, useAdminData } from "./adminUtils";
 
@@ -38,7 +37,7 @@ export default function Inbox() {
 
   return (
     <div>
-      <SectionTop title={`Inbox${newCount ? ` (${newCount} new)` : ""}`} text="Bookings and contact requests from the website, saved even if the WhatsApp message was never sent. College onboarding requests are in the College requests tab.">
+      <SectionTop title={`Inbox${newCount ? ` (${newCount} new)` : ""}`} text="Bookings and contact requests from the website, also e-mailed to the team. College onboarding requests are in the College requests tab.">
         <button type="button" className="btn ghost" onClick={exportCsv} disabled={!shown.length}>
           <Download className="h-4 w-4" /> Export CSV
         </button>
@@ -85,9 +84,14 @@ export default function Inbox() {
                   </small>
                 </div>
                 <div className="tact">
+                  {l.email && (
+                    <a className="ib" title="Reply by e-mail" href={`mailto:${l.email}?subject=${encodeURIComponent("Anobyt")}`}>
+                      <Mail className="h-4 w-4" />
+                    </a>
+                  )}
                   {digits.length >= 12 && (
-                    <a className="ib" title="Message on WhatsApp" href={buildWaLink(digits, `Hi ${l.name || "there"}! This is Anobyt.`)} target="_blank" rel="noopener noreferrer">
-                      <WhatsAppIcon className="h-4 w-4" />
+                    <a className="ib" title="Call" href={`tel:+${digits}`}>
+                      <Phone className="h-4 w-4" />
                     </a>
                   )}
                   <button type="button" className="ib" title={l.status === "new" ? "Mark handled" : "Mark as new"} onClick={() => act(() => updateLead(l.id, { status: l.status === "new" ? "done" : "new" }))}>

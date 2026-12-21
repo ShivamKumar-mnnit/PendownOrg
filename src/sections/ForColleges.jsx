@@ -6,7 +6,7 @@ import { StaggerGrid, StaggerItem } from "../components/StaggerGrid";
 const POINTS = [
   "Bulk-upload your student list as an Excel sheet — no manual entry.",
   "We assign mentors and interview slots for the whole batch.",
-  "Every student gets their slot confirmed directly on WhatsApp.",
+  "Every student gets their slot confirmed directly by e-mail.",
 ];
 
 export default function ForColleges() {
@@ -27,7 +27,7 @@ export default function ForColleges() {
             </h2>
             <p className="mt-3 text-(--color-fg-muted)">
               Send us your student list, and we handle mentor matching,
-              scheduling, and WhatsApp confirmations for the whole batch.
+              scheduling, and e-mail confirmations for the whole batch.
             </p>
             <Link
               to="/colleges"

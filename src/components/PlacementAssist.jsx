@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Bot, MessageCircle, Building2, CalendarCheck, Users, ChevronLeft, ChevronRight, X, Minus } from "lucide-react";
-import { buildAdminWaLink } from "../lib/whatsapp";
+import { Bot, Mail, Building2, CalendarCheck, Users, ChevronLeft, ChevronRight, X, Minus } from "lucide-react";
+import { buildMailLink } from "../lib/contact";
 
 const DISMISS_KEY = "anobyt_placement_assist_dismissed";
 const AUTO_ADVANCE_MS = 6000;
 
 // "Existing" AI-interview teaser kept as the first slide, plus new ones —
 // each CTA points at something the site can actually do today (no fake
-// WhatsApp "channel" link, no invented stats — same honesty rule as the
+// e-mail link, no invented stats — same honesty rule as the
 // rest of the site's copy).
 const SLIDES = [
   {
@@ -21,7 +21,7 @@ const SLIDES = [
   {
     icon: CalendarCheck,
     title: "Book a Free Mock Interview",
-    desc: "1:1 with a real mentor, confirmed on WhatsApp.",
+    desc: "1:1 with a real mentor, confirmed by e-mail.",
     cta: { label: "Book Now", to: "/book" },
   },
   {
@@ -37,14 +37,14 @@ const SLIDES = [
     cta: { label: "Learn More", to: "/colleges" },
   },
   {
-    icon: MessageCircle,
+    icon: Mail,
     title: "Have a Question?",
-    desc: "Message us directly — we usually reply fast.",
-    cta: { label: "Chat on WhatsApp", href: buildAdminWaLink("Hi Anobyt! I have a question.") },
+    desc: "E-mail us directly — we usually reply fast.",
+    cta: { label: "E-mail us", href: buildMailLink("A question for Anobyt") },
   },
 ];
 
-/** Floating promo carousel stacked above the WhatsApp button — replaces the
+/** Floating promo carousel in the bottom corner — replaces the
  * old single-tooltip AIBotButton. Minimizes to a small badge (click to
  * reopen) or closes outright for the rest of the session. */
 export default function PlacementAssist() {
@@ -77,7 +77,7 @@ export default function PlacementAssist() {
         type="button"
         onClick={() => setMinimized(false)}
         aria-label="Open placement assist"
-        className="fixed bottom-[5.5rem] right-5 sm:bottom-[5.75rem] sm:right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-emerald-400 text-white shadow-lg shadow-indigo-900/20 hover:scale-105 active:scale-95 transition-transform"
+        className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-emerald-400 text-white shadow-lg shadow-indigo-900/20 hover:scale-105 active:scale-95 transition-transform"
       >
         <Bot className="h-5 w-5" />
       </button>
@@ -85,7 +85,7 @@ export default function PlacementAssist() {
   }
 
   return (
-    <div className="fixed bottom-[5.5rem] right-5 sm:bottom-[5.75rem] sm:right-6 z-50 w-72">
+    <div className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 w-72">
       <div className="overflow-hidden rounded-2xl border border-(--color-border) bg-(--color-card) shadow-2xl" style={{ backdropFilter: "blur(20px)" }}>
         <div className="flex items-center justify-between border-b border-(--color-border) px-3.5 py-2.5">
           <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-(--color-fg-muted)">

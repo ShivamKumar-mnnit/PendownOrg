@@ -11,8 +11,8 @@ const POINTS = [
   },
   {
     icon: MessageCircleHeart,
-    title: "WhatsApp-first, by design",
-    desc: "Booking, confirmations, and follow-ups happen where students already are.",
+    title: "Simple by design",
+    desc: "Booking, confirmations, and follow-ups come straight to your inbox.",
   },
   {
     icon: SlidersHorizontal,

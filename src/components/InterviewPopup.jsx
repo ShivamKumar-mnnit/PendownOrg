@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { X, Sparkles, CheckCircle2, ArrowRight } from "lucide-react";
-import { buildAdminWaLink, openWhatsApp } from "../lib/whatsapp";
+import { sendContact } from "../lib/contact";
+import { useAccount } from "../lib/account";
 
 const SESSION_KEY = "anobyt_demo_popup_seen";
 const DELAY_MS = 15000;
@@ -23,22 +24,10 @@ const STAGES = [
   { id: "already-preparing", title: "Already Preparing", subtitle: "Sharpening the edge" },
 ];
 
-function buildMessage(stage) {
-  return [
-    "Hi Anobyt! I'd like a placement roadmap.",
-    "",
-    `Stage: ${stage.title} (${stage.subtitle})`,
-    "",
-    "Please recommend what I should focus on next. Thank you!",
-  ].join("\n");
-}
-
 /**
- * Timed lead-capture popup — appears once per browser session, 5s after
- * landing on a marketing page. Submitting it does exactly what /book does
- * (build a WhatsApp message, open it addressed to the admin): there's no
- * backend here to "notify" any other way, so WhatsApp *is* the
- * notification, same as everywhere else on the site.
+ * Timed lead-capture popup — appears once per browser session, after the visitor has been on a
+ * marketing page a while and scrolled. The chosen stage is e-mailed to the Anobyt team, who reply
+ * with a roadmap; visitors who aren't signed in give their name and e-mail.
  */
 export default function InterviewPopup() {
   const { pathname } = useLocation();
@@ -46,6 +35,9 @@ export default function InterviewPopup() {
   const [stageId, setStageId] = useState(null);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [who, setWho] = useState({ name: "", email: "" });
+  const { user } = useAccount();
 
   useEffect(() => {
     if (SKIP_ROUTES.includes(pathname) || SKIP_PREFIXES.some((x) => pathname.startsWith(x)) || /^\/courses\/[^/]+\/learn\//.test(pathname)) return;
@@ -77,15 +69,33 @@ export default function InterviewPopup() {
     sessionStorage.setItem(SESSION_KEY, "1");
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     const stage = STAGES.find((s) => s.id === stageId);
     if (!stage) {
       setError("Pick a stage to continue.");
       return;
     }
-    openWhatsApp(buildAdminWaLink(buildMessage(stage)));
-    sessionStorage.setItem(SESSION_KEY, "1");
-    setSent(true);
+    const name = (user?.name || who.name).trim();
+    const email = (user?.email || who.email).trim();
+    if (!name) return setError("Enter your name.");
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Enter your e-mail so we can send your roadmap.");
+    setBusy(true);
+    setError("");
+    try {
+      await sendContact({
+        kind: "roadmap",
+        subject: `Placement roadmap: ${stage.title}`,
+        name,
+        email,
+        fields: { Stage: `${stage.title} (${stage.subtitle})`, Page: pathname },
+        message: "Please recommend what I should focus on next.",
+      });
+      sessionStorage.setItem(SESSION_KEY, "1");
+      setSent(true);
+    } catch (e) {
+      setError(e?.message || "It couldn't be sent. Please try again.");
+    }
+    setBusy(false);
   }
 
   return (
@@ -122,10 +132,10 @@ export default function InterviewPopup() {
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15">
                     <CheckCircle2 className="h-6 w-6 text-(--color-accent-emerald)" />
                   </div>
-                  <h2 className="mt-4 text-lg font-bold text-(--color-fg)">Almost there!</h2>
+                  <h2 className="mt-4 text-lg font-bold text-(--color-fg)">Got it!</h2>
                   <p className="mt-2 text-sm text-(--color-fg-muted)">
-                    We opened WhatsApp with your stage — tap <span className="font-medium text-(--color-fg)">Send</span> in
-                    that chat and we'll recommend your roadmap.
+                    Our team will e-mail your roadmap to{" "}
+                    <span className="font-medium text-(--color-fg)">{(user?.email || who.email).trim()}</span>, usually within a day.
                   </p>
                 </div>
               ) : (
@@ -173,7 +183,28 @@ export default function InterviewPopup() {
                       );
                     })}
                   </div>
-                  {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
+                  {!user && (
+                    <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                      <input
+                        className="inp"
+                        placeholder="Your name"
+                        aria-label="Your name"
+                        value={who.name}
+                        maxLength={100}
+                        onChange={(e) => setWho({ ...who, name: e.target.value })}
+                      />
+                      <input
+                        className="inp"
+                        type="email"
+                        placeholder="Your e-mail"
+                        aria-label="Your e-mail"
+                        value={who.email}
+                        maxLength={200}
+                        onChange={(e) => setWho({ ...who, email: e.target.value })}
+                      />
+                    </div>
+                  )}
+                  {error && <p className="mt-2 text-xs text-rose-400" role="alert">{error}</p>}
 
                   <div className="mt-6 flex items-center justify-between gap-4">
                     <button
@@ -186,9 +217,10 @@ export default function InterviewPopup() {
                     <button
                       type="button"
                       onClick={handleSubmit}
+                      disabled={busy}
                       className="inline-flex items-center gap-2 rounded-full bg-(--color-accent-solid) px-6 py-3 text-sm font-semibold text-white hover:bg-(--color-accent-solid-hover) transition-colors"
                     >
-                      See my roadmap
+                      {busy ? "Sending…" : "Send me my roadmap"}
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>

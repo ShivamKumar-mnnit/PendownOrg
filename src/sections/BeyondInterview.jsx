@@ -13,12 +13,12 @@ const ITEMS = [
   {
     icon: CalendarClock,
     title: "Reschedule without hassle",
-    desc: "Plans change — message us on WhatsApp and we'll move your slot, no forms to fill.",
+    desc: "Plans change — e-mail us and we'll move your slot, no forms to fill.",
   },
   {
     icon: MessageCircle,
     title: "Follow-up support",
-    desc: "Questions after your session? Our WhatsApp line stays open, not just during booking.",
+    desc: "Questions after your session? Our inbox stays open, not just during booking.",
   },
   {
     icon: BookOpenCheck,

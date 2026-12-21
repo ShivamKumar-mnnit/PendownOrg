@@ -40,7 +40,7 @@ export const redeemCode = (code) =>
 export const premiumStatus = () => (getPremiumToken() ? call("/api/premium/me", { headers: premiumHeaders() }) : Promise.resolve({ active: false }));
 export const forgetPremium = () => setPremiumToken("");
 
-/** Sends a form submission to the admin inbox. Never throws: WhatsApp stays the main channel. */
+/** Sends a form submission to the admin inbox. Never throws; the forms also e-mail the team (lib/contact.js). */
 export const sendLead = (lead) => call("/api/leads", { method: "POST", body: lead }).catch(() => null);
 
 // Admin

@@ -160,7 +160,7 @@ export default function Hero() {
 
           <motion.p variants={item} className="mx-auto mt-6 max-w-xl text-base text-slate-400 sm:text-lg lg:mx-0">
             Anobyt connects college students with industry mentors for 1:1 mock
-            interviews and mentorship — booked in minutes, confirmed over WhatsApp.
+            interviews and mentorship — booked in minutes, confirmed by e-mail.
           </motion.p>
 
           <motion.div variants={item} className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row lg:justify-start">

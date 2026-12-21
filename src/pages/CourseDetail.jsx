@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, FileText, Link2, Lock, PlayCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, Link2, Lock, Mail, PlayCircle } from "lucide-react";
 import { Head, Page } from "../components/ui";
 import RichText from "../components/RichText";
 import Buy from "../components/Buy";
-import WhatsAppIcon from "../components/WhatsAppIcon";
 import { forgetPremium, getContent, lessonTotal, premiumStatus, redeemCode } from "../lib/contentApi";
 import { DEFAULT_COURSES } from "../lib/content/defaults";
 import { doneLessons } from "../lib/lessons";
 import { rupees, useAccount } from "../lib/account";
-import { buildAdminWaLink } from "../lib/whatsapp";
+import { buildMailLink } from "../lib/contact";
 import { usePageSEO } from "../lib/seo";
 import { isCodevitaCourse, useCvPromo } from "../lib/codevita/api";
 
@@ -19,7 +18,7 @@ function Unlock({ course, onUnlocked }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const wa = buildAdminWaLink(`Hi Anobyt! I'd like access to the premium course *${course.title}*. Please share the details.`);
+  const mail = buildMailLink(`Premium course: ${course.title}`, `Hi Anobyt! I'd like access to the premium course "${course.title}". Please share the details.`);
 
   async function submit(e) {
     e.preventDefault();
@@ -50,12 +49,10 @@ function Unlock({ course, onUnlocked }) {
       {msg && <p className="note bad">{msg}</p>}
       <a
         className="btn ghost"
-        href={wa}
-        target="_blank"
-        rel="noopener noreferrer"
+        href={mail}
         style={{ marginTop: 12, width: "100%" }}
       >
-        <WhatsAppIcon className="h-4 w-4" /> Ask on WhatsApp
+        <Mail className="h-4 w-4" /> Ask us by e-mail
       </a>
     </div>
   );
@@ -210,7 +207,7 @@ function CourseDetailPage() {
                   <li key={x}>{x}</li>
                 ))}
               </ul>
-              <p className="note">Lessons for this track are being added. Ask us on WhatsApp for the current schedule.</p>
+              <p className="note">Lessons for this track are being added. E-mail us for the current schedule.</p>
             </div>
           )}
         </div>
@@ -231,7 +228,7 @@ function CourseDetailPage() {
                     <Buy item={{ type: "course", id: course.id }} price={course.price} label="Buy course" className="btn" onDone={refresh} />
                   </div>
                 ) : (
-                  <p className="note">Ask us on WhatsApp for the price, or use an access code below.</p>
+                  <p className="note">E-mail us for the price, or use an access code below.</p>
                 )}
                 {!user && <p className="note" style={{ fontSize: 13 }}>You'll sign in or create a free account first, so your purchase stays with you on every device.</p>}
               </div>

@@ -23,7 +23,7 @@ const FORMATS = [
     name: "1:1 mentorship",
     pitch: "An open conversation with a professional in the field you want to enter.",
     best: "Planning your prep, projects, internships or a switch",
-    includes: ["Roadmap for your year and goals", "Project and portfolio guidance", "Honest answers about the role", "Follow-up support on WhatsApp"],
+    includes: ["Roadmap for your year and goals", "Project and portfolio guidance", "Honest answers about the role", "Follow-up support by e-mail"],
   },
   {
     id: "review",
@@ -36,9 +36,9 @@ const FORMATS = [
 ];
 
 const JOURNEY = [
-  ["Before", CalendarCheck, "Book and get matched", "Fill the form, pick your domain and preferred slot. We match a mentor and confirm on WhatsApp. Your mentor reads your resume first."],
+  ["Before", CalendarCheck, "Book and get matched", "Fill the form, pick your domain and preferred slot. We match a mentor and confirm by e-mail. Your mentor reads your resume first."],
   ["During", Video, "Live on Google Meet", "A focused 1:1 round with your mentor: questions, follow-ups and discussion, just like the real thing."],
-  ["After", ClipboardCheck, "Feedback and next steps", "You get structured feedback, what to work on next and a certificate of completion. WhatsApp stays open for questions."],
+  ["After", ClipboardCheck, "Feedback and next steps", "You get structured feedback, what to work on next and a certificate of completion. Our inbox stays open for questions."],
 ];
 
 const RUBRIC = [
@@ -51,7 +51,7 @@ const RUBRIC = [
 const FAQ = [
   ["Who are the mentors?", "Working professionals in the domain you choose: engineers, data scientists, product managers and consultants."],
   ["Can I choose the company style?", "Yes. Mention your target company in the booking form and the round is shaped around it."],
-  ["What if I need to reschedule?", "Message us on WhatsApp and we move your slot."],
+  ["What if I need to reschedule?", "E-mail us and we move your slot."],
   ["Do I get anything after the session?", "Written feedback with pointers for next time, and an Anobyt certificate of completion."],
 ];
 
@@ -75,7 +75,7 @@ export default function Mentors() {
               Learn from people who have <em>been there</em>.
             </h1>
             <p className="lead rise" style={{ animationDelay: ".12s" }}>
-              Mock interviews, 1:1 mentorship and resume reviews with working professionals, matched to your domain and confirmed on WhatsApp.
+              Mock interviews, 1:1 mentorship and resume reviews with working professionals, matched to your domain and confirmed by e-mail.
             </p>
             <div className="row rise" style={{ animationDelay: ".24s" }}>
               <Link className="btn" to="/book?type=mock">
@@ -87,7 +87,7 @@ export default function Mentors() {
             </div>
             <div className="trust rise" style={{ animationDelay: ".36s" }}>
               <span><Sparkles className="h-4 w-4" /> Matched by domain</span>
-              <span><MessageCircle className="h-4 w-4" /> WhatsApp confirmation</span>
+              <span><MessageCircle className="h-4 w-4" /> E-mail confirmation</span>
               <span><Award className="h-4 w-4" /> Certificate</span>
             </div>
           </div>
@@ -202,7 +202,7 @@ export default function Mentors() {
           <div>
             <Head eyebrow="Questions" title="Before you book" />
             <p className="note" style={{ fontSize: 16 }}>
-              Still unsure? <Link to="/faq" style={{ color: "var(--color-accent)" }}>Read the full FAQ</Link> or message us on WhatsApp.
+              Still unsure? <Link to="/faq" style={{ color: "var(--color-accent)" }}>Read the full FAQ</Link> or e-mail us.
             </p>
           </div>
           <div>
@@ -215,7 +215,7 @@ export default function Mentors() {
           </div>
         </div>
       </Page>
-      <CTA title="Meet your mentor" text="Pick your domain and book a session. We confirm your slot on WhatsApp." />
+      <CTA title="Meet your mentor" text="Pick your domain and book a session. We confirm your slot by e-mail." />
     </>
   );
 }

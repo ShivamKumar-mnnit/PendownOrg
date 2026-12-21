@@ -74,7 +74,7 @@ export default function UpgradeModal({ plan, totals, learn, mocks, problem, onCl
           </div>
         ) : (
           <p className="note">
-            <Lock className="h-4 w-4" style={{ display: "inline" }} /> The course isn't on sale right now. Message us on WhatsApp and we'll set it up for you.
+            <Lock className="h-4 w-4" style={{ display: "inline" }} /> The course isn't on sale right now. E-mail us at anobyt@anobyt.in and we'll set it up for you.
           </p>
         )}
         <p className="cv-fine">Access opens on your account straight after an online payment (UPI payments open once we confirm them). Anobyt is an independent practice platform, not affiliated with TCS.</p>
