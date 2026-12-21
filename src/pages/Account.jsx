@@ -12,6 +12,7 @@ import { fmtRating, tierOf } from "../lib/rating";
 import Announcements from "../components/Announcements";
 import MyDetails from "../components/MyDetails";
 import MyRequests from "../components/MyRequests";
+import ProblemProgress from "../components/ProblemProgress";
 import { ROLE_LABELS, homeFor, isAdminRole, logout, useAccount } from "../lib/account";
 import { fmtDay } from "../lib/data";
 import { usePageSEO } from "../lib/seo";
@@ -106,7 +107,10 @@ function Profile({ user, features }) {
             </button>
           </div>
         </MyDetails>
-        <MyRequests user={user} />
+        <div style={{ display: "grid", gap: 20 }}>
+          <ProblemProgress link />
+          <MyRequests user={user} />
+        </div>
       </div>
 
       <ActivityCalendar />

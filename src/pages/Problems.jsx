@@ -4,6 +4,7 @@ import { Bookmark, Code2, ListChecks, Plus, Search, Users } from "lucide-react";
 import { Page } from "../components/ui";
 import { ErrorNote, ListState, Loading, Pager, Status } from "../components/DataState";
 import Announcements from "../components/Announcements";
+import ProblemProgress from "../components/ProblemProgress";
 import McqPractice, { MyMcqs } from "../components/McqPractice";
 import QuestionForm from "../components/QuestionForm";
 import { DoneTick, ProblemMarks, withMarks } from "../components/ProblemMarks";
@@ -97,7 +98,6 @@ function AllProblems({ batchId, setBatch }) {
     setMarks((all) => ({ ...all, [m.problemId]: m }));
     if (bookmarked && !m.bookmarked) list.reload();
   };
-  const stats = useData("/problems/stats");
   const filtered = !!(query || difficulty || bookmarked || batchId);
 
   return (
@@ -195,10 +195,7 @@ function AllProblems({ batchId, setBatch }) {
 
       <aside className="pr-side">
         <Announcements />
-        <div className="panel">
-          <h3 className="dash-h">Your progress</h3>
-          {stats.loading && !stats.data ? <Loading /> : stats.error ? <ErrorNote error={stats.error} onRetry={stats.reload} /> : <Progress s={stats.data} />}
-        </div>
+        <ProblemProgress />
         <div className="panel">
           <h3 className="dash-h">
             <Users className="h-5 w-5" /> Batch problems
@@ -217,30 +214,6 @@ function AllProblems({ batchId, setBatch }) {
         </div>
       </aside>
     </div>
-  );
-}
-
-function Progress({ s }) {
-  if (!s) return null;
-  const by = s.solvedByDifficulty || {};
-  return (
-    <>
-      <div className="pr-ring">
-        <b>{s.solved}</b>
-        <span>solved</span>
-      </div>
-      <ul className="pr-diff">
-        {DIFFS.map((d) => (
-          <li key={d}>
-            <span className={`tag ${diffClass(d)}`}>{label(d)}</span>
-            <b>{by[d] ?? 0}</b>
-          </li>
-        ))}
-      </ul>
-      <p className="note" style={{ fontSize: 13 }}>
-        {s.attempted} attempted · {s.submissions} submissions
-      </p>
-    </>
   );
 }
 
