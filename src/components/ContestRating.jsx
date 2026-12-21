@@ -25,6 +25,7 @@ function axisTop(best) {
 /** Rating analytics: the rating after every rated contest, the score of each one and the tier ladder. */
 export default function ContestRating({ data, onClose }) {
   const contests = data?.contests || [];
+  const [style, setStyle] = useState("codechef");
   const rating = data?.rating || 0;
   const tier = tierOf(rating);
   const next = nextTier(rating);
@@ -69,7 +70,17 @@ export default function ContestRating({ data, onClose }) {
         </div>
       ) : (
         <>
-          <RatingLine contests={contests} />
+          <div className="rt-views" role="tablist" aria-label="Rating graph style">
+            {[
+              ["codechef", "CodeChef style"],
+              ["line", "LeetCode style"],
+            ].map(([k, text]) => (
+              <button key={k} type="button" role="tab" aria-selected={style === k} className={style === k ? "on" : ""} onClick={() => setStyle(k)}>
+                {text}
+              </button>
+            ))}
+          </div>
+          {style === "codechef" ? <CodeChefGraph contests={contests} /> : <RatingLine contests={contests} />}
           <ScoreBars contests={contests} />
           <table className="rt-table">
             <caption>Every rated contest</caption>
@@ -175,6 +186,138 @@ function RatingLine({ contests }) {
               </span>
             </>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const RANGES = [
+  ["all", "All", null],
+  ["1y", "1 year", 365],
+  ["6m", "6 months", 182],
+  ["3m", "3 months", 91],
+];
+const DAY = 86400000;
+
+/**
+ * Like CodeChef's rating graph: solid tier bands behind the line, contests placed by their date,
+ * white points, the highest rating marked, and a time range to zoom in.
+ */
+function CodeChefGraph({ contests }) {
+  const [ref, w] = useWidth();
+  const [hover, setHover] = useState(null);
+  const [range, setRange] = useState("all");
+  const h = 300;
+  const P = { l: 52, r: 18, t: 16, b: 34 };
+  const days = RANGES.find(([k]) => k === range)[2];
+  const last = new Date(contests.at(-1).endedAt).getTime();
+  const shown = days ? contests.filter((c) => new Date(c.endedAt).getTime() >= last - days * DAY) : contests;
+  const pts = shown.length ? shown : contests.slice(-1);
+  const t0 = new Date(pts[0].endedAt).getTime();
+  const t1 = new Date(pts.at(-1).endedAt).getTime();
+  const span = Math.max(t1 - t0, 14 * DAY);
+  const from = t0 - span * 0.04;
+  const to = t0 + span * 1.04;
+  const lo = Math.max(0, Math.floor((Math.min(...pts.map((c) => c.rating)) - 100) / 500) * 500);
+  const hi = axisTop(Math.max(...pts.map((c) => c.rating)));
+  const x = (t) => P.l + ((t - from) / (to - from)) * (w - P.l - P.r);
+  const y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (h - P.t - P.b);
+  const bands = TIERS.map((t, i) => ({ ...t, to: TIERS[i + 1]?.from ?? RATING_MAX })).filter((b) => b.to > lo && b.from < hi);
+  const best = pts.reduce((m, c) => (c.rating > m.rating ? c : m), pts[0]);
+  const line = pts.map((c, i) => `${i ? "L" : "M"}${x(new Date(c.endedAt).getTime()).toFixed(1)},${y(c.rating).toFixed(1)}`).join(" ");
+  // Month ticks, thinned out so the labels never touch.
+  const ticks = [];
+  const d = new Date(from);
+  d.setDate(1);
+  d.setHours(0, 0, 0, 0);
+  d.setMonth(d.getMonth() + 1);
+  for (; d.getTime() <= to; d.setMonth(d.getMonth() + 1)) ticks.push(d.getTime());
+  const every = Math.max(1, Math.ceil((ticks.length * 64) / (w - P.l - P.r)));
+  const hc = hover != null ? pts[hover] : null;
+
+  return (
+    <div className="rt-chart cc" ref={ref}>
+      <div className="cc-head">
+        <h4>
+          Rating graph <small>Highest {fmtRating(best.rating)} · {tierOf(best.rating).name}</small>
+        </h4>
+        <div className="cc-range" role="group" aria-label="Time range">
+          {RANGES.map(([k, text]) => (
+            <button key={k} type="button" className={range === k ? "on" : ""} aria-pressed={range === k} onClick={() => (setRange(k), setHover(null))}>
+              {text}
+            </button>
+          ))}
+        </div>
+      </div>
+      <svg width={w} height={h} role="img" aria-label={`Rating graph of ${pts.length} contests, highest ${fmtRating(best.rating)}`} onMouseLeave={() => setHover(null)}>
+        <defs>
+          <clipPath id="cc-plot">
+            <rect x={P.l} y={P.t} width={w - P.l - P.r} height={h - P.t - P.b} />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#cc-plot)">
+          {bands.map((b) => (
+            <rect key={b.name} x={P.l} width={w - P.l - P.r} y={y(Math.min(b.to, hi))} height={y(Math.max(b.from, lo)) - y(Math.min(b.to, hi))} fill={b.color} className="cc-band" />
+          ))}
+          {bands.map((b) => {
+            const top = y(Math.min(b.to, hi));
+            const height = y(Math.max(b.from, lo)) - top;
+            return (
+              height > 18 && (
+                <text key={b.name} x={P.l + 8} y={top + 14} className="cc-band-name" fill={b.color}>
+                  {b.name}
+                </text>
+              )
+            );
+          })}
+        </g>
+        {bands.map((b) =>
+          b.from > lo ? (
+            <text key={b.name} x={P.l - 6} y={y(b.from) + 4} textAnchor="end" className="rt-ax">
+              {b.from}
+            </text>
+          ) : null,
+        )}
+        <text x={P.l - 6} y={y(lo) + 4} textAnchor="end" className="rt-ax">
+          {lo}
+        </text>
+        <text x={P.l - 6} y={y(hi) + 4} textAnchor="end" className="rt-ax">
+          {hi}
+        </text>
+        <line x1={P.l} x2={w - P.r} y1={h - P.b} y2={h - P.b} className="cc-axis" />
+        {ticks.map((t, i) =>
+          i % every ? null : (
+            <g key={t}>
+              <line x1={x(t)} x2={x(t)} y1={h - P.b} y2={h - P.b + 5} className="cc-axis" />
+              <text x={x(t)} y={h - P.b + 18} textAnchor="middle" className="rt-ax">
+                {new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit" })}
+              </text>
+            </g>
+          ),
+        )}
+        <path d={line} fill="none" className="cc-line" strokeWidth="2" strokeLinejoin="round" />
+        {pts.map((c, i) => {
+          const cx = x(new Date(c.endedAt).getTime());
+          const cy = y(c.rating);
+          return (
+            <g key={c.assessmentId} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)}>
+              <circle cx={cx} cy={cy} r="14" fill="transparent" />
+              <circle cx={cx} cy={cy} r={hover === i ? 6 : 4} className="cc-point" strokeWidth="2" />
+            </g>
+          );
+        })}
+        <g>
+          <circle cx={x(new Date(best.endedAt).getTime())} cy={y(best.rating)} r="9" fill="none" stroke={tierOf(best.rating).color} strokeWidth="2" />
+        </g>
+      </svg>
+      {hc && (
+        <div className="rt-tip" style={{ left: Math.min(Math.max(x(new Date(hc.endedAt).getTime()), 100), w - 100), top: y(hc.rating) - 12 }}>
+          <b>{hc.title}</b>
+          <span>{fmtDay(hc.endedAt)}</span>
+          <span style={{ color: tierOf(hc.rating).color }}>
+            Rating {fmtRating(hc.rating)} (+{fmtRating(hc.score)}) · {tierOf(hc.rating).name}
+          </span>
         </div>
       )}
     </div>

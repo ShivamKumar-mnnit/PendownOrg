@@ -2414,3 +2414,19 @@ a.hx-card:hover .hx-go { opacity: 1; transform: none; }
   .rt-table { font-size: 13px; }
   .rt-table th:nth-child(2), .rt-table td:nth-child(2) { display: none; }
 }
+.rt-views, .cc-range { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--color-border); border-radius: 10px; }
+.rt-views { margin-top: 18px; }
+.rt-views button, .cc-range button { padding: 5px 12px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-fg-muted); cursor: pointer; }
+.rt-views button.on, .cc-range button.on { background: var(--color-accent-solid); color: #fff; }
+.cc-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cc-head h4 { margin: 0; }
+.cc-head h4 small { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--color-fg-muted); }
+.cc-band { opacity: 0.22; }
+:root.dark .cc-band { opacity: 0.3; }
+.cc-band-name { font-size: 11.5px; font-weight: 700; opacity: 0.9; }
+.cc-axis { stroke: var(--color-fg-faint); stroke-opacity: 0.6; }
+.cc-line { stroke: #1f2328; }
+.cc-point { fill: #fff; stroke: #1f2328; }
+:root.dark .cc-line { stroke: #e6edf3; }
+:root.dark .cc-point { fill: #0d1117; stroke: #e6edf3; }
+@media (max-width: 500px) { .cc-range button { padding: 5px 8px; font-size: 12px; } }

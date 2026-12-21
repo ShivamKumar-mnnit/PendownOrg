@@ -39,7 +39,17 @@ const KIND = {
 
 function fromActivity(a) {
   const group = PROBLEM_TYPES.includes(a.type) ? "problems" : LEARNING_TYPES.includes(a.type) ? "learning" : "more";
-  const to = PROBLEM_TYPES.includes(a.type) && a.referenceId ? `/problem/${a.referenceId}` : a.type === "TEST_STARTED" && a.referenceId ? `/tests/${a.referenceId}` : null;
+  // The assessment service records its tests with titles that start with "Started assessment" / "Submitted assessment".
+  const assessment = /^(Started|Submitted) assessment /.test(a.title || "");
+  const to = !a.referenceId
+    ? null
+    : PROBLEM_TYPES.includes(a.type)
+      ? `/problem/${a.referenceId}`
+      : assessment
+        ? `/assessments/${a.referenceId}`
+        : a.type === "TEST_STARTED"
+          ? `/tests/${a.referenceId}`
+          : null;
   return { id: `a-${a.id}`, at: a.at, kind: KIND[a.type] || "Activity", text: a.title, group, to };
 }
 
