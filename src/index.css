@@ -1981,6 +1981,7 @@ ul.mini .inp { width: 100%; }
 .pr-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
 .pr-name a { font-weight: 600; font-size: 14.5px; color: var(--color-fg); overflow-wrap: anywhere; }
 .pr-name a:hover { color: var(--color-accent); }
+.pr-num { color: var(--color-fg-faint); font-weight: 500; margin-right: 6px; font-variant-numeric: tabular-nums; }
 .pr-tick { display: inline-grid; place-items: center; padding: 4px; border: 0; background: none; color: var(--color-fg-faint); cursor: pointer; }
 .pr-tick:hover { color: var(--color-accent); }
 .pr-tick.on { color: var(--color-accent-emerald); }
@@ -2464,3 +2465,16 @@ a.hx-card:hover .hx-go { opacity: 1; transform: none; }
 .as-strip-list .tag { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 2px 8px; }
 .as-strip-list small { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--color-fg-muted); }
 .as-strip-list small svg { margin-right: -6px; }
+
+/* Solve page: visible test cases under the editor, and the failed test of a submission. */
+.seg.tc-mode { margin: 12px 0 8px; }
+.tc-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.tc-tabs .chip { display: inline-flex; align-items: center; gap: 4px; }
+.tc-sum { margin-left: auto; font-weight: 600; font-size: 13.5px; }
+.tc-ok { color: var(--color-accent-emerald); }
+.tc-bad { color: #e5484d; }
+.tc-io { margin-bottom: 8px; }
+.tc-io-head { display: flex; align-items: center; justify-content: space-between; }
+.tc-io-head small { color: var(--color-fg-muted); font-weight: 600; }
+.tc-io pre.out { margin: 4px 0 0; max-height: 180px; overflow: auto; white-space: pre-wrap; }
+.tc-bad-box { border-color: color-mix(in srgb, #e5484d 55%, transparent) !important; }

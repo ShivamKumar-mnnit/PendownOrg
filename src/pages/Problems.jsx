@@ -113,7 +113,7 @@ function AllProblems({ batchId, setBatch }) {
         >
           <label className="pr-search">
             <Search className="h-4 w-4" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search problems and press Enter" aria-label="Search problems" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number and press Enter" aria-label="Search problems" />
           </label>
           <div className="pick">
             {["", ...DIFFS].map((d) => (
@@ -168,7 +168,10 @@ function AllProblems({ batchId, setBatch }) {
                     <DoneTick p={p} onChange={mark} />
                   </span>
                   <span role="cell" className="pr-name">
-                    <Link to={`/problem/${p.id}`}>{p.title}</Link>
+                    <Link to={`/problem/${p.id}`}>
+                      {p.number != null && <span className="pr-num">{p.number}.</span>}
+                      {p.title}
+                    </Link>
                     {p.batchId && <span className="tag">{batchName(p.batchId)}</span>}
                   </span>
                   <span role="cell" className="pr-topics">

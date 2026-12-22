@@ -4,21 +4,27 @@ import { ErrorNote } from "./DataState";
 import { DIFFS, itemsOf, label, post, useData } from "../lib/data";
 
 // Adds a coding problem (POST /problems). Students' problems stay PENDING_REVIEW until an
-// admin publishes them. Test cases are hidden from other users.
+// admin publishes them. Test cases are hidden from other users unless ticked "Visible": those
+// show under the editor, and students can run them before submitting.
 // `admin`: POST /admin/problems, live at once. An admin chooses a batch; only the super admin
 // (`superAdmin`) can add a problem for every student.
 
 const emptyPair = (outKey) => ({ input: "", [outKey]: "" });
 
-function Pairs({ rows, setRows, outKey, title }) {
+function Pairs({ rows, setRows, outKey, title, visibility = false }) {
   const edit = (i, k, v) => setRows(rows.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   return (
     <fieldset className="pairs">
       <legend>{title}</legend>
       {rows.map((r, i) => (
-        <div key={i} className="pair">
+        <div key={i} className="pair" style={visibility ? { gridTemplateColumns: "1fr 1fr auto auto" } : undefined}>
           <textarea className="inp mono" rows={2} placeholder="Input" aria-label={`Input ${i + 1}`} value={r.input} onChange={(e) => edit(i, "input", e.target.value)} />
           <textarea className="inp mono" rows={2} placeholder="Output" aria-label={`Output ${i + 1}`} value={r[outKey]} onChange={(e) => edit(i, outKey, e.target.value)} />
+          {visibility && (
+            <label style={{ alignSelf: "center", whiteSpace: "nowrap", fontSize: 13, display: "inline-flex", gap: 4, alignItems: "center" }}>
+              <input type="checkbox" checked={!!r.visible} onChange={(e) => edit(i, "visible", e.target.checked)} /> Visible
+            </label>
+          )}
           <button type="button" className="ib danger" aria-label="Remove" disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>
             <Trash2 className="h-4 w-4" />
           </button>
@@ -35,7 +41,7 @@ export default function ProblemForm({ onDone, intro, admin = false, superAdmin =
   const [f, setF] = useState({ title: "", statement: "", difficulty: "EASY", topics: "", inputFormat: "", outputFormat: "", constraints: "", leetcodeUrl: "", editorial: "", batchId });
   const batches = useData(admin ? "/admin/batches" : null, { size: 100 });
   const [examples, setExamples] = useState([emptyPair("output")]);
-  const [cases, setCases] = useState([emptyPair("expectedOutput"), emptyPair("expectedOutput")]);
+  const [cases, setCases] = useState([{ ...emptyPair("expectedOutput"), visible: true }, emptyPair("expectedOutput")]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [done, setDone] = useState(null);
@@ -63,7 +69,7 @@ export default function ProblemForm({ onDone, intro, admin = false, superAdmin =
           editorial: f.editorial.trim() || undefined,
           batchId: (admin && f.batchId) || undefined,
           examples: examples.filter((x) => x.input || x.output),
-          testCases: cases.filter((x) => x.input || x.expectedOutput),
+          testCases: cases.filter((x) => x.input || x.expectedOutput).map((x) => ({ ...x, visible: x.visible || undefined })),
         }),
       );
     } catch (x) {
@@ -146,8 +152,8 @@ export default function ProblemForm({ onDone, intro, admin = false, superAdmin =
         </label>
       </div>
       <Pairs rows={examples} setRows={setExamples} outKey="output" title="Examples (shown to students)" />
-      <Pairs rows={cases} setRows={setCases} outKey="expectedOutput" title="Hidden test cases (used on submit, at least one)" />
-      {fe.testCases && <small className="bad">Add at least one hidden test case.</small>}
+      <Pairs rows={cases} setRows={setCases} outKey="expectedOutput" visibility title="Test cases (used on submit, at least one; tick Visible to show one to students, the rest stay hidden)" />
+      {fe.testCases && <small className="bad">Add at least one test case (ten at most).</small>}
       <label className="lbl">
         LeetCode link (optional)
         <input className={`inp${fe.leetcodeUrl ? " err" : ""}`} type="url" value={f.leetcodeUrl} onChange={set("leetcodeUrl")} maxLength={300} placeholder="https://leetcode.com/problems/two-sum/" />

@@ -607,9 +607,9 @@ export function Problems({ me }) {
               <li key={p.id}>
                 <div className="mini-row">
                   <span>
-                    <b>{p.title}</b>
+                    <b>{p.number != null && `${p.number}. `}{p.title}</b>
                     <small>
-                      <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span> {(p.topics || []).join(", ")} · by {p.authorName} · {(p.testCases || []).length} hidden tests · {p.batchId ? `batch ${batches.find((b) => b.id === p.batchId)?.name || ""}` : p.status === "PUBLISHED" ? "everyone" : "no batch yet"}
+                      <span className={`tag ${diffClass(p.difficulty)}`}>{label(p.difficulty)}</span> {(p.topics || []).join(", ")} · by {p.authorName} · {(p.testCases || []).filter((t) => t.visible).length} visible + {(p.testCases || []).filter((t) => !t.visible).length} hidden tests · {p.batchId ? `batch ${batches.find((b) => b.id === p.batchId)?.name || ""}` : p.status === "PUBLISHED" ? "everyone" : "no batch yet"}
                     </small>
                   </span>
                   <button type="button" className="btn ghost sm" onClick={() => toggle(p.id)}>

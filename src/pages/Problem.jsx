@@ -2,22 +2,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import CodeMirror from "@uiw/react-codemirror";
 import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
-import { CheckCircle2, ChevronLeft, Play, Send, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Copy, Play, Send, SquarePen, XCircle } from "lucide-react";
 import { Page } from "../components/ui";
 import { ErrorNote, Loading, Status } from "../components/DataState";
 import RunOutput from "../components/RunOutput";
 import Statement from "../components/Statement";
 import RequireAuth from "../components/RequireAuth";
 import { DoneTick, ProblemMarks, withMarks } from "../components/ProblemMarks";
-import { runCode } from "../lib/compiler";
+import { explainResult, normalizeOutput, runCode } from "../lib/compiler";
 import { LANGUAGES, getLanguage } from "../lib/editorLanguages";
 import { diffClass, fmtWhen, get, itemsOf, label, post, useData } from "../lib/data";
 import { useIsDark } from "../lib/useIsDark";
 import { usePageSEO } from "../lib/seo";
 
 // One coding problem: statement on the left, editor on the right.
-// Run: the compiler (api.anobyt.in) with the student's own input.
-// Submit: POST /problems/{id}/submit, then GET /problems/submissions/{id} every 2 s until DONE.
+// Run: the compiler (api.anobyt.in), either against the problem's visible test cases (default) or with the
+// student's own input ("Custom input").
+// Submit: POST /problems/{id}/submit, then GET /problems/submissions/{id} every 2 s until DONE. A failed
+// submission names the first failing test case, hidden ones too, so the student can copy it into custom input.
 
 const draftKey = (id, lang) => `anobyt_draft_${id}_${lang}`;
 const readDraft = (id, lang) => {
@@ -62,7 +64,15 @@ function Workspace({ p: loaded }) {
   const [lang, setLang] = useState(() => Object.keys(p.starterCode || {}).find((l) => langs.includes(l)) || "python");
   const starter = (l) => p.starterCode?.[l] ?? getLanguage(l).boilerplate;
   const [code, setCode] = useState(() => readDraft(p.id, lang) ?? starter(lang));
-  const [stdin, setStdin] = useState(p.examples?.[0]?.input || "");
+  // Visible test cases; problems from before they existed fall back to the examples that have an input.
+  const samples = useMemo(
+    () => (p.sampleTests?.length ? p.sampleTests : (p.examples || []).filter((x) => x.input).map((x) => ({ input: x.input, expectedOutput: x.output }))),
+    [p.sampleTests, p.examples],
+  );
+  const [mode, setMode] = useState(samples.length ? "tests" : "custom");
+  const [caseIdx, setCaseIdx] = useState(0);
+  const [caseRuns, setCaseRuns] = useState(null);
+  const [stdin, setStdin] = useState(samples[0]?.input || "");
   const [running, setRunning] = useState(false);
   const [run, setRun] = useState(null);
   const [runErr, setRunErr] = useState("");
@@ -93,12 +103,38 @@ function Workspace({ p: loaded }) {
     setRunning(true);
     setRunErr("");
     setRun(null);
-    try {
-      setRun(await runCode({ language: lang, code, stdin }));
-    } catch (e) {
-      setRunErr(e.message);
+    if (mode === "tests") {
+      // One run per case, one after the other: the site shares a small run budget.
+      const results = [];
+      setCaseRuns([]);
+      try {
+        for (const t of samples) {
+          const r = await runCode({ language: lang, code, stdin: t.input });
+          const ok = explainResult(r, lang)?.kind === "ok" && normalizeOutput(r.stdout) === normalizeOutput(t.expectedOutput);
+          results.push({ ...r, ok });
+          setCaseRuns([...results]);
+          if (explainResult(r, lang)?.kind === "compile") break; // the same error for every case
+        }
+        const firstBad = results.findIndex((r) => !r.ok);
+        setCaseIdx(firstBad >= 0 ? firstBad : 0);
+      } catch (e) {
+        setRunErr(e.message);
+      }
+    } else {
+      try {
+        setRun(await runCode({ language: lang, code, stdin }));
+      } catch (e) {
+        setRunErr(e.message);
+      }
     }
     setRunning(false);
+  }
+
+  /** From a failed submission: run that input yourself. */
+  function editAsCustom(input) {
+    setStdin(input);
+    setMode("custom");
+    setRun(null);
   }
 
   async function doSubmit() {
@@ -172,7 +208,7 @@ function Workspace({ p: loaded }) {
           ))}
         </div>
         {tab === "statement" && <Statement p={p} />}
-        {tab === "result" && <Verdict sub={sub} err={subErr} />}
+        {tab === "result" && <Verdict sub={sub} err={subErr} onUseInput={editAsCustom} />}
         {tab === "history" && <History key={bump} problemId={p.id} />}
       </section>
 
@@ -193,13 +229,25 @@ function Workspace({ p: loaded }) {
         <div className="solve-editor">
           <CodeMirror value={code} onChange={changeCode} extensions={extensions} theme={isDark ? githubDark : githubLight} height="100%" className="text-sm" />
         </div>
-        <label className="lbl">
-          Custom input
-          <textarea className="inp mono" rows={3} value={stdin} onChange={(e) => setStdin(e.target.value)} />
-        </label>
+        <div className="seg tabs tc-mode" role="tablist" aria-label="Run against">
+          <button type="button" role="tab" aria-selected={mode === "tests"} className={mode === "tests" ? "on" : ""} disabled={!samples.length} onClick={() => setMode("tests")}>
+            Test cases{samples.length ? ` (${samples.length})` : ""}
+          </button>
+          <button type="button" role="tab" aria-selected={mode === "custom"} className={mode === "custom" ? "on" : ""} onClick={() => setMode("custom")}>
+            Custom input
+          </button>
+        </div>
+        {mode === "tests" ? (
+          <TestCases samples={samples} idx={caseIdx} setIdx={setCaseIdx} runs={caseRuns} lang={lang} onEdit={editAsCustom} />
+        ) : (
+          <label className="lbl">
+            Your input
+            <textarea className="inp mono" rows={4} value={stdin} onChange={(e) => setStdin(e.target.value)} placeholder="Type the input your program reads" />
+          </label>
+        )}
         <div className="row" style={{ marginTop: 10 }}>
-          <button type="button" className="btn ghost" disabled={running} onClick={doRun}>
-            <Play className="h-4 w-4" /> {running ? "Running…" : "Run"}
+          <button type="button" className="btn ghost" disabled={running || !code.trim()} onClick={doRun}>
+            <Play className="h-4 w-4" /> {running ? "Running…" : mode === "tests" ? "Run test cases" : "Run"}
           </button>
           <button type="button" className="btn" disabled={judging || !code.trim()} onClick={doSubmit}>
             <Send className="h-4 w-4" /> {judging ? "Judging…" : "Submit"}
@@ -207,15 +255,70 @@ function Workspace({ p: loaded }) {
         </div>
         <p className="note" style={{ fontSize: 12.5 }}>The whole site shares 20 runs a minute; with many students, results can take a little longer.</p>
         {runErr && <p className="note bad">{runErr}</p>}
-        {run && <RunOutput result={run} language={lang} />}
+        {mode === "custom" && run && <RunOutput result={run} language={lang} />}
       </section>
     </div>
   );
 }
 
-function Verdict({ sub, err }) {
+function copyText(text) {
+  navigator.clipboard?.writeText(text).catch(() => {});
+}
+
+/** The visible test cases: input, expected output and, after a run, the student's output. */
+function TestCases({ samples, idx, setIdx, runs, lang, onEdit }) {
+  const t = samples[Math.min(idx, samples.length - 1)];
+  const r = runs?.[idx];
+  const passed = runs ? runs.filter((x) => x.ok).length : 0;
+  return (
+    <div className="tc">
+      <div className="tc-tabs">
+        {samples.map((_, i) => {
+          const ri = runs?.[i];
+          return (
+            <button key={i} type="button" className={`chip${i === idx ? " on" : ""}`} onClick={() => setIdx(i)}>
+              {ri ? ri.ok ? <CheckCircle2 className="h-3.5 w-3.5 tc-ok" /> : <XCircle className="h-3.5 w-3.5 tc-bad" /> : null} Case {i + 1}
+            </button>
+          );
+        })}
+        {runs && runs.length === samples.length && (
+          <span className={`tc-sum ${passed === samples.length ? "tc-ok" : "tc-bad"}`}>
+            {passed}/{samples.length} passed
+          </span>
+        )}
+      </div>
+      <IO label="Input" text={t.input} />
+      <IO label="Expected output" text={t.expectedOutput} />
+      {r && (
+        <>
+          <IO label="Your output" text={r.stdout} bad={!r.ok} />
+          {explainResult(r, lang)?.kind !== "ok" && <RunOutput result={r} language={lang} />}
+        </>
+      )}
+      <button type="button" className="linkish" onClick={() => onEdit(t.input)}>
+        <SquarePen className="h-3.5 w-3.5" style={{ display: "inline", verticalAlign: -2 }} /> Edit this input in custom input
+      </button>
+    </div>
+  );
+}
+
+function IO({ label: name, text, bad }) {
+  return (
+    <div className="tc-io">
+      <div className="tc-io-head">
+        <small>{name}</small>
+        <button type="button" className="ib" aria-label={`Copy ${name.toLowerCase()}`} title="Copy" onClick={() => copyText(text ?? "")}>
+          <Copy className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <pre className={`out${bad ? " tc-bad-box" : ""}`}>{text ? text : <span style={{ color: "var(--color-fg-faint)" }}>(empty)</span>}</pre>
+    </div>
+  );
+}
+
+function Verdict({ sub, err, onUseInput }) {
   if (err) return <ErrorNote error={err} />;
-  if (!sub) return <p className="note">Submit your code to check it against the hidden test cases.</p>;
+  if (!sub) return <p className="note">Submit your code to check it against all test cases, the hidden ones included.</p>;
   if (sub.status !== "DONE")
     return (
       <div className="verdict-box">
@@ -224,14 +327,45 @@ function Verdict({ sub, err }) {
     );
   const ok = sub.verdict === "ACCEPTED";
   return (
-    <div className={`verdict-box ${ok ? "good" : "bad"}`}>
-      {ok ? <CheckCircle2 className="h-6 w-6" /> : <XCircle className="h-6 w-6" />}
-      <div>
-        <b>{label(sub.verdict)}</b>
-        <span>
-          {sub.passedTests}/{sub.totalTests} tests passed
-          {typeof sub.maxTimeMs === "number" ? ` · ${sub.maxTimeMs} ms` : ""}
-        </span>
+    <>
+      <div className={`verdict-box ${ok ? "good" : "bad"}`}>
+        {ok ? <CheckCircle2 className="h-6 w-6" /> : <XCircle className="h-6 w-6" />}
+        <div>
+          <b>{label(sub.verdict)}</b>
+          <span>
+            {sub.passedTests}/{sub.totalTests} tests passed
+            {typeof sub.maxTimeMs === "number" ? ` · ${sub.maxTimeMs} ms` : ""}
+          </span>
+        </div>
+      </div>
+      {sub.failedTest ? (
+        <FailedTest f={sub.failedTest} message={sub.message} onUseInput={onUseInput} />
+      ) : (
+        !ok && sub.message && <pre className="out text-rose-500" style={{ marginTop: 12 }}>{sub.message}</pre>
+      )}
+    </>
+  );
+}
+
+function FailedTest({ f, message, onUseInput }) {
+  const all = `Input:\n${f.input}\n\nExpected output:\n${f.expectedOutput}\n\nYour output:\n${f.actualOutput}`;
+  return (
+    <div className="tc" style={{ marginTop: 14 }}>
+      <p style={{ margin: "0 0 8px" }}>
+        <b>Failed on test case {f.number}</b> <span className="tag">{f.hidden ? "Hidden" : "Visible"}</span>
+      </p>
+      <IO label="Input" text={f.input} />
+      <IO label="Expected output" text={f.expectedOutput} />
+      <IO label="Your output" text={f.actualOutput} bad />
+      {message && <pre className="out text-rose-500">{message}</pre>}
+      {f.truncated && <p className="note" style={{ fontSize: 12.5 }}>This test case is long: only its first 5,000 characters are shown.</p>}
+      <div className="row" style={{ gap: 8, marginTop: 8 }}>
+        <button type="button" className="btn sm" disabled={f.truncated} onClick={() => onUseInput(f.input)}>
+          <SquarePen className="h-4 w-4" /> Use as custom input
+        </button>
+        <button type="button" className="btn sm ghost" onClick={() => copyText(all)}>
+          <Copy className="h-4 w-4" /> Copy test case
+        </button>
       </div>
     </div>
   );
