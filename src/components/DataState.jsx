@@ -65,20 +65,90 @@ export function Status({ value }) {
   return <span className={`tag ${tone}`}>{v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, " ")}</span>;
 }
 
-/** Newer / older buttons for a paged list ({ page, totalPages }). */
-export function Pager({ data: d, page, setPage }) {
-  if (!d || !(d.totalPages > 1)) return null;
+/** Page numbers to show: always the first and last page and the pages around the current one, with gaps ("…"). */
+function pageList(page, total) {
+  const pages = new Set([0, total - 1, page - 1, page, page + 1]);
+  if (page < 3) [1, 2, 3].forEach((p) => pages.add(p));
+  if (page > total - 4) [total - 2, total - 3, total - 4].forEach((p) => pages.add(p));
+  const sorted = [...pages].filter((p) => p >= 0 && p < total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i && p - sorted[i - 1] > 1) out.push(p - sorted[i - 1] === 2 ? p - 1 : `gap${p}`);
+    out.push(p);
+  });
+  return out;
+}
+
+/**
+ * Pagination for a paged list ({ page, totalPages, totalItems }): < and > arrows, page numbers with the current
+ * page highlighted, and, when setSize is given, a "per page" choice.
+ */
+export function Pager({ data: d, page, setPage, size, setSize, sizes = [20, 50, 100] }) {
+  const total = d?.totalPages || 0;
+  const showSize = setSize && d && d.totalItems > sizes[0];
+  if (!d || (total <= 1 && !showSize)) return null;
+  const go = (p) => {
+    setPage(p);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const first = page * (size || d.size) + 1;
+  const last = Math.min(d.totalItems, first + (size || d.size) - 1);
   return (
-    <div className="row" style={{ justifyContent: "center", marginTop: 12 }}>
-      <button type="button" className="btn ghost sm" disabled={page <= 0} onClick={() => setPage(page - 1)}>
-        Newer
-      </button>
-      <span className="note" style={{ margin: 0 }}>
-        Page {page + 1} of {d.totalPages}
-      </span>
-      <button type="button" className="btn ghost sm" disabled={page + 1 >= d.totalPages} onClick={() => setPage(page + 1)}>
-        Older
-      </button>
-    </div>
+    <nav className="pager" aria-label="Pages">
+      {total > 1 && (
+        <div className="pager-pages">
+          <button type="button" className="pager-btn" disabled={page <= 0} onClick={() => go(page - 1)} aria-label="Previous page" title="Previous page">
+            &lt;
+          </button>
+          {pageList(page, total).map((p) =>
+            typeof p === "string" ? (
+              <span key={p} className="pager-gap" aria-hidden="true">
+                …
+              </span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                className={`pager-btn${p === page ? " on" : ""}`}
+                aria-current={p === page ? "page" : undefined}
+                aria-label={`Page ${p + 1}`}
+                onClick={() => p !== page && go(p)}
+              >
+                {p + 1}
+              </button>
+            ),
+          )}
+          <button type="button" className="pager-btn" disabled={page + 1 >= total} onClick={() => go(page + 1)} aria-label="Next page" title="Next page">
+            &gt;
+          </button>
+        </div>
+      )}
+      <div className="pager-info note">
+        {d.totalItems > 0 && (
+          <span>
+            {first}–{last} of {d.totalItems} · page {page + 1} of {Math.max(total, 1)}
+          </span>
+        )}
+        {showSize && (
+          <label className="pager-size">
+            Per page
+            <select
+              className="inp"
+              value={size}
+              onChange={(e) => {
+                setSize(Number(e.target.value));
+                setPage(0);
+              }}
+            >
+              {sizes.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+    </nav>
   );
 }

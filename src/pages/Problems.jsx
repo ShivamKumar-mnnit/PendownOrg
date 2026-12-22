@@ -84,9 +84,10 @@ function AllProblems({ batchId, setBatch }) {
   const [query, setQuery] = useState("");
   const [difficulty, setDifficulty] = useState("");
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
   const [bookmarked, setBookmarked] = useState(false);
   const [marks, setMarks] = useState({}); // changes made on this page, by problem id
-  const list = useData("/problems", { q: query, difficulty, batchId, bookmarked: bookmarked || undefined, page, size: 25 });
+  const list = useData("/problems", { q: query, difficulty, batchId, bookmarked: bookmarked || undefined, page, size });
   const batches = useData("/batches/my-batches");
   const myBatches = itemsOf(batches.data);
   const batchName = (id) => myBatches.find((b) => b.id === id)?.name || "Batch";
@@ -193,7 +194,7 @@ function AllProblems({ batchId, setBatch }) {
             </div>
           )}
         </ListState>
-        <Pager data={list.data} page={page} setPage={setPage} />
+        <Pager data={list.data} page={page} setPage={setPage} size={size} setSize={setSize} />
       </section>
 
       <aside className="pr-side">

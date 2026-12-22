@@ -86,7 +86,10 @@ export const MENUS = [
 ];
 
 // Plain links in the bar, after the menus. No "Home": the logo goes home.
-export const AFTER = [{ to: "/pricing", title: "Pricing", icon: BadgeIndianRupee }];
+export const AFTER = [
+  { to: "/problems", title: "Practice", icon: Code2 },
+  { to: "/pricing", title: "Pricing", icon: BadgeIndianRupee },
+];
 
 /**
  * Everything on Anobyt, for the services panel and search. `who`: "signedIn", "admin" or
